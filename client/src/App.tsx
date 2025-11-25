@@ -7,14 +7,22 @@ import NotFound from "@/pages/not-found";
 import { Home } from "@/pages/Home";
 import { Servers } from "@/pages/Servers";
 import { Admin } from "@/pages/Admin";
+import { Landing } from "@/pages/Landing";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      {/* Public Landing Page */}
+      <Route path="/" component={Landing} />
+      
+      {/* Mobile App Routes */}
+      <Route path="/app" component={Home} />
       <Route path="/servers" component={Servers} />
-      <Route path="/admin" component={Admin} />
       <Route path="/settings" component={() => <div className="p-8 text-center text-white">Settings Placeholder</div>} />
+      
+      {/* Admin Routes */}
+      <Route path="/admin" component={Admin} />
+      
       <Route component={NotFound} />
     </Switch>
   );

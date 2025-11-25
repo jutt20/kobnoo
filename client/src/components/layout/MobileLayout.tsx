@@ -12,7 +12,9 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
       <header className="p-6 flex justify-between items-center z-10">
         <div className="flex items-center gap-2">
           <Shield className="text-primary w-6 h-6" fill="currentColor" fillOpacity={0.2} />
-          <span className="font-display font-bold text-xl tracking-wide">KÒBNOO</span>
+          <Link href="/">
+            <span className="font-display font-bold text-xl tracking-wide cursor-pointer">KÒBNOO</span>
+          </Link>
         </div>
         <div className="flex gap-2">
           <Link href="/admin">
@@ -33,10 +35,10 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
       {/* Bottom Nav */}
       <nav className="glass-panel m-4 mb-6 rounded-full p-2 flex justify-around items-center z-20">
-        <Link href="/">
+        <Link href="/app">
           <Button 
             variant="ghost" 
-            className={`rounded-full w-12 h-12 ${location === '/' ? 'bg-primary/20 text-primary' : 'text-muted-foreground'}`}
+            className={`rounded-full w-12 h-12 ${location === '/app' ? 'bg-primary/20 text-primary' : 'text-muted-foreground'}`}
           >
             <Shield className="w-6 h-6" />
           </Button>
