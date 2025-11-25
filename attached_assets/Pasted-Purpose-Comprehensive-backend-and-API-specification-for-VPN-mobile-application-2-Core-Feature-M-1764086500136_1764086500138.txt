@@ -1,0 +1,203 @@
+Purpose: Comprehensive backend and API specification for VPN mobile application
+
+2. Core Feature Modules
+2.1 User Management Module
+Features:
+
+Guest mode access
+
+User registration & login
+
+Social authentication
+
+Profile management
+
+API Endpoints:
+
+text
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/social
+GET /api/v1/user/profile
+PUT /api/v1/user/profile
+2.2 Subscription & Payments Module
+Features:
+
+Free tier with ads
+
+Premium subscription plans
+
+In-app purchase validation
+
+Subscription management
+
+API Endpoints:
+
+text
+GET /api/v1/subscription/plans
+POST /api/v1/subscription/validate
+GET /api/v1/user/subscription
+DELETE /api/v1/user/subscription
+2.3 Server Management Module
+Features:
+
+100+ global servers
+
+Smart server selection
+
+Specialized servers (streaming/gaming)
+
+Real-time server monitoring
+
+API Endpoints:
+
+text
+GET /api/v1/servers
+GET /api/v1/servers/recommended
+GET /api/v1/servers/{id}/status
+GET /api/v1/servers/categories
+2.4 VPN Connection Module
+Features:
+
+One-tap connect/disconnect
+
+Multiple protocol support
+
+Connection diagnostics
+
+Data usage tracking
+
+API Endpoints:
+
+text
+POST /api/v1/connection/start
+POST /api/v1/connection/stop
+GET /api/v1/connection/status
+GET /api/v1/connection/config
+3. User Flow Specification
+3.1 Onboarding Flow
+text
+1. App Launch
+   → Check existing session
+   → Offer guest/login options
+
+2. Authentication
+   → Guest: Generate temporary ID
+   → Registered: Validate credentials
+
+3. Initial Setup
+   → Fetch server list
+   → Load user preferences
+3.2 Connection Flow
+text
+1. Connection Request
+   → Determine user tier (free/premium)
+   → Select optimal server
+   → Generate VPN configuration
+
+2. Session Management
+   → Track connection time
+   → Monitor data usage
+   → Handle interruptions
+
+3. Disconnection
+   → Log session data
+   → Update statistics
+   → Reset connection state
+4. Database Schema Overview
+4.1 User Tables
+sql
+Users:
+- user_id (UUID)
+- email (string)
+- tier (enum: free, premium)
+- created_at (timestamp)
+- last_login (timestamp)
+
+Sessions:
+- session_id (UUID)
+- user_id (UUID)
+- device_info (json)
+- start_time (timestamp)
+- end_time (timestamp)
+4.2 Server Tables
+sql
+Servers:
+- server_id (UUID)
+- location (string)
+- capacity (int)
+- tier (enum: free, premium)
+- category (enum: standard, streaming, gaming)
+- status (enum: active, maintenance, offline)
+5. API Response Templates
+5.1 Success Response
+json
+{
+  "status": "success",
+  "data": {
+    // Endpoint-specific data
+  },
+  "timestamp": "2024-12-19T10:30:00Z"
+}
+5.2 Error Response
+json
+{
+  "status": "error",
+  "error": {
+    "code": "AUTH_001",
+    "message": "Invalid credentials",
+    "details": {}
+  },
+  "timestamp": "2024-12-19T10:30:00Z"
+}
+6. Security Requirements
+6.1 Authentication
+JWT token-based authentication
+
+Token refresh mechanism
+
+Secure session management
+
+6.2 Data Protection
+AES-256 encryption for sensitive data
+
+HTTPS enforcement for all APIs
+
+Regular security audits
+
+6.3 Privacy Compliance
+No-logs policy implementation
+
+GDPR compliance measures
+
+Data minimization principles
+
+7. Third-Party Integrations
+7.1 Payment Gateways
+Google Play Billing
+
+Apple App Store Connect
+
+Stripe (for web versions)
+
+7.2 Analytics & Ads
+Google Analytics
+
+AdMob integration
+
+Firebase Crashlytics
+
+8. Deployment & Infrastructure
+8.1 Server Requirements
+Load balancers for traffic distribution
+
+Multiple geographic regions
+
+Auto-scaling capabilities
+
+8.2 Monitoring & Logging
+Real-time performance monitoring
+
+Error tracking and alerting
+
+Usage analytics dashboard
