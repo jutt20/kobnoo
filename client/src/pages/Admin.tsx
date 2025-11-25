@@ -197,70 +197,132 @@ function DashboardView() {
 
 function IntegrationsView() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Stripe Configuration */}
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-[#635BFF]/10 rounded-lg">
+                  <DollarSign className="w-6 h-6 text-[#635BFF]" />
+                </div>
+                <div>
+                  <CardTitle className="text-white">Stripe Payments</CardTitle>
+                  <CardDescription>Payment gateway configuration</CardDescription>
+                </div>
+              </div>
+              <Switch defaultChecked />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Publishable Key</Label>
+              <Input type="password" value="pk_live_..." className="bg-zinc-900/50 border-white/10" />
+            </div>
+            <div className="space-y-2">
+              <Label>Secret Key</Label>
+              <Input type="password" value="sk_live_..." className="bg-zinc-900/50 border-white/10" />
+            </div>
+            <div className="space-y-2">
+              <Label>Webhook Secret</Label>
+              <Input type="password" value="whsec_..." className="bg-zinc-900/50 border-white/10" />
+            </div>
+            <Button className="w-full bg-[#635BFF] hover:bg-[#635BFF]/90 text-white">Save Stripe Config</Button>
+          </CardContent>
+        </Card>
+
+        {/* AdMob Configuration */}
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-[#EA4335]/10 rounded-lg">
+                  <Shield className="w-6 h-6 text-[#EA4335]" />
+                </div>
+                <div>
+                  <CardTitle className="text-white">Google AdMob</CardTitle>
+                  <CardDescription>Monetization settings</CardDescription>
+                </div>
+              </div>
+              <Switch defaultChecked />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>App ID (Android)</Label>
+              <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+            </div>
+            <div className="space-y-2">
+              <Label>App ID (iOS)</Label>
+              <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+               <div className="space-y-2">
+                 <Label>Banner Unit ID</Label>
+                 <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+               </div>
+               <div className="space-y-2">
+                 <Label>Interstitial Unit ID</Label>
+                 <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+               </div>
+            </div>
+            <Button className="w-full bg-[#EA4335] hover:bg-[#EA4335]/90 text-white">Update Ad Settings</Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Firebase Configuration */}
       <Card className="glass-panel border-white/5 bg-card/50">
         <CardHeader>
           <div className="flex items-center justify-between">
-             <CardTitle className="text-white flex items-center gap-2">
-               <Shield className="w-5 h-5 text-primary" />
-               Ad Networks
-             </CardTitle>
-             <Switch defaultChecked />
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-[#FFCA28]/10 rounded-lg">
+                <Puzzle className="w-6 h-6 text-[#FFCA28]" />
+              </div>
+              <div>
+                <CardTitle className="text-white">Firebase Configuration</CardTitle>
+                <CardDescription>Authentication & Push Notifications</CardDescription>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[#FFCA28] border-[#FFCA28]/20 bg-[#FFCA28]/10">Connected</Badge>
           </div>
-          <CardDescription>Manage monetization and ad waterfall.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {['AdMob', 'Facebook Audience Network', 'Unity Ads'].map((ad, i) => (
-            <div key={i} className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/5 hover:border-primary/30 transition-colors">
-              <div className="flex items-center gap-3">
-                 <div className="w-8 h-8 rounded bg-zinc-800 flex items-center justify-center text-xs font-bold text-muted-foreground">AD</div>
-                 <div>
-                    <div className="font-medium text-white">{ad}</div>
-                    <div className="text-xs text-muted-foreground">CPM: ${Math.floor(Math.random() * 5) + 1}.50</div>
-                 </div>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>API Key</Label>
+                <Input type="password" value="AIzaSy..." className="bg-zinc-900/50 border-white/10" />
               </div>
-              <div className="flex items-center gap-2">
-                <Switch defaultChecked={i !== 2} />
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0"><Settings className="w-4 h-4" /></Button>
+              <div className="space-y-2">
+                <Label>Auth Domain</Label>
+                <Input value="kobnoo-vpn.firebaseapp.com" className="bg-zinc-900/50 border-white/10" />
+              </div>
+              <div className="space-y-2">
+                <Label>Project ID</Label>
+                <Input value="kobnoo-vpn" className="bg-zinc-900/50 border-white/10" />
               </div>
             </div>
-          ))}
-          <Button className="w-full mt-4 border-dashed border-white/20" variant="outline">
-            <Plus className="w-4 h-4 mr-2" /> Add Ad Network
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card className="glass-panel border-white/5 bg-card/50">
-        <CardHeader>
-           <div className="flex items-center justify-between">
-              <CardTitle className="text-white flex items-center gap-2">
-                <Puzzle className="w-5 h-5 text-secondary" />
-                Third-Party Services
-              </CardTitle>
-           </div>
-           <CardDescription>External API connections and tools.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {[
-            { name: 'Stripe Payments', type: 'Payment', status: 'Active' },
-            { name: 'MaxMind GeoIP', type: 'Geolocation', status: 'Active' },
-            { name: 'Firebase Auth', type: 'Identity', status: 'Active' },
-            { name: 'Sentry Logging', type: 'Monitoring', status: 'Inactive' },
-          ].map((api, i) => (
-            <div key={i} className="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/5">
-               <div>
-                  <div className="font-medium text-white">{api.name}</div>
-                  <div className="text-xs text-muted-foreground">{api.type}</div>
-               </div>
-              <div className="flex items-center gap-3">
-                <Badge variant={api.status === 'Active' ? 'default' : 'secondary'} className={api.status === 'Active' ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30' : ''}>
-                   {api.status}
-                </Badge>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0"><Settings className="w-4 h-4" /></Button>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Storage Bucket</Label>
+                <Input value="kobnoo-vpn.appspot.com" className="bg-zinc-900/50 border-white/10" />
+              </div>
+              <div className="space-y-2">
+                <Label>Messaging Sender ID</Label>
+                <Input value="1234567890" className="bg-zinc-900/50 border-white/10" />
+              </div>
+              <div className="space-y-2">
+                <Label>App ID</Label>
+                <Input value="1:1234567890:web:..." className="bg-zinc-900/50 border-white/10" />
               </div>
             </div>
-          ))}
+          </div>
+          <div className="mt-6 flex justify-end gap-4">
+            <Button variant="ghost" className="hover:bg-white/5">Test Connection</Button>
+            <Button className="bg-[#FFCA28] hover:bg-[#FFCA28]/90 text-black font-medium">Save Firebase Config</Button>
+          </div>
         </CardContent>
       </Card>
     </div>
