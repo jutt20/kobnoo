@@ -1,68 +1,86 @@
 import { mockServers, mockUser } from "./mockData";
 
-// API Client simulating the backend endpoints defined in the specification
+// --- Types ---
+
+export interface ApiResponse<T> {
+  status: "success" | "error";
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: any;
+  };
+  timestamp: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  tier: "free" | "premium";
+  created_at: string;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  price: number;
+  currency: string;
+  interval: "month" | "year";
+}
+
+export interface ConnectionStatus {
+  connected: boolean;
+  serverId?: string;
+  startTime?: string;
+  duration?: number;
+  bytesReceived?: number;
+  bytesSent?: number;
+}
+
+// --- API Client ---
 
 const API_BASE = "/api/v1";
 
-// Generic helper for requests
-async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  // In a real app, this would fetch from the backend
-  // await fetch(`${API_BASE}${endpoint}`, options);
+async function mockRequest<T>(endpoint: string, method: string, body?: any): Promise<ApiResponse<T>> {
+  console.log(`[API Mock] ${method} ${API_BASE}${endpoint}`, body);
   
-  // For this mockup, we simulate network latency and return mock data
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      console.log(`[API Mock] ${options?.method || 'GET'} ${endpoint}`);
-      resolve({} as T);
-    }, 500);
-  });
+  // Simulate network latency
+  await new Promise(resolve => setTimeout(resolve, 600));
+
+  return {
+    status: "success",
+    data: {} as T, // In a real app, this would be the actual data
+    timestamp: new Date().toISOString()
+  };
 }
 
 export const api = {
   auth: {
-    register: (email: string, password: string) => 
-      request('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
-      
-    login: (email: string, password: string) => 
-      request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-      
-    socialLogin: (provider: 'google' | 'apple') => 
-      request('/auth/social', { method: 'POST', body: JSON.stringify({ provider }) }),
-      
-    getProfile: () => 
-      Promise.resolve(mockUser) // Simulating GET /user/profile
+    register: (data: any) => mockRequest<{ token: string; user: UserProfile }>('/auth/register', 'POST', data),
+    login: (data: any) => mockRequest<{ token: string; user: UserProfile }>('/auth/login', 'POST', data),
+    social: (provider: string) => mockRequest<{ token: string }>('/auth/social', 'POST', { provider }),
+    getProfile: () => mockRequest<UserProfile>('/user/profile', 'GET'),
+    updateProfile: (data: any) => mockRequest<UserProfile>('/user/profile', 'PUT', data),
   },
 
   subscription: {
-    getPlans: () => 
-      request('/subscription/plans'),
-      
-    validatePurchase: (receipt: string) => 
-      request('/subscription/validate', { method: 'POST', body: JSON.stringify({ receipt }) }),
-      
-    getStatus: () => 
-      Promise.resolve({ plan: 'Premium', expires: '2025-12-31' })
+    getPlans: () => mockRequest<SubscriptionPlan[]>('/subscription/plans', 'GET'),
+    validate: (receipt: string) => mockRequest<{ valid: boolean }>('/subscription/validate', 'POST', { receipt }),
+    getUserSubscription: () => mockRequest<{ plan: string; expires: string }>('/user/subscription', 'GET'),
+    cancelSubscription: () => mockRequest<{ status: string }>('/user/subscription', 'DELETE'),
   },
 
   servers: {
-    getAll: () => 
-      Promise.resolve(mockServers), // Simulating GET /servers
-      
-    getRecommended: () => 
-      Promise.resolve(mockServers[0]), // Simulating GET /servers/recommended
-      
-    getStatus: (serverId: string) => 
-      Promise.resolve({ id: serverId, status: 'online', load: 45 })
+    getAll: () => mockRequest<typeof mockServers>('/servers', 'GET'),
+    getRecommended: () => mockRequest<typeof mockServers[0]>('/servers/recommended', 'GET'),
+    getStatus: (id: string) => mockRequest<{ status: 'active' | 'maintenance'; load: number }>(`/servers/${id}/status`, 'GET'),
+    getCategories: () => mockRequest<string[]>('/servers/categories', 'GET'),
   },
 
   connection: {
-    connect: (serverId: string, protocol: string = 'wireguard') => 
-      request('/connection/start', { method: 'POST', body: JSON.stringify({ serverId, protocol }) }),
-      
-    disconnect: () => 
-      request('/connection/stop', { method: 'POST' }),
-      
-    getStatus: () => 
-      Promise.resolve({ connected: true, ip: '104.22.14.2', duration: 120 })
+    start: (serverId: string) => mockRequest<{ config: string }>('/connection/start', 'POST', { serverId }),
+    stop: () => mockRequest<{ duration: number }>('/connection/stop', 'POST'),
+    getStatus: () => mockRequest<ConnectionStatus>('/connection/status', 'GET'),
+    getConfig: () => mockRequest<{ protocol: string; keys: any }>('/connection/config', 'GET'),
   }
 };

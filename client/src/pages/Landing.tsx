@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "wouter";
-import { Shield, Globe, Zap, Lock, Smartphone, Check, ChevronRight, Menu, X } from "lucide-react";
+import { Shield, Globe, Zap, Lock, Smartphone, Check, ChevronRight, Menu, X, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import heroBg from "@assets/generated_images/cyberpunk_shield_protecting_globe_data_stream.png";
@@ -24,6 +24,11 @@ export function Landing() {
             <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Features</a>
             <a href="#servers" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Servers</a>
             <a href="#pricing" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Pricing</a>
+            <Link href="/docs">
+              <a className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
+                <FileText className="w-4 h-4" /> Developers
+              </a>
+            </Link>
             <Link href="/admin">
               <a className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Admin Demo</a>
             </Link>
@@ -50,6 +55,9 @@ export function Landing() {
           <div className="md:hidden absolute top-20 left-0 w-full bg-background border-b border-white/5 p-6 flex flex-col gap-4">
             <a href="#features" className="text-lg font-medium text-white">Features</a>
             <a href="#pricing" className="text-lg font-medium text-white">Pricing</a>
+            <Link href="/docs">
+              <a className="text-lg font-medium text-white">API Docs</a>
+            </Link>
             <Link href="/app">
               <Button className="w-full bg-primary text-primary-foreground">Launch App</Button>
             </Link>
@@ -221,6 +229,9 @@ export function Landing() {
               © 2024 Kòbnoo VPN. All rights reserved.
             </p>
             <div className="flex gap-6">
+              <Link href="/docs">
+                <a className="text-sm text-muted-foreground hover:text-white">API Documentation</a>
+              </Link>
               <a href="#" className="text-sm text-muted-foreground hover:text-white">Privacy Policy</a>
               <a href="#" className="text-sm text-muted-foreground hover:text-white">Terms of Service</a>
             </div>

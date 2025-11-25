@@ -8,12 +8,16 @@ import { Home } from "@/pages/Home";
 import { Servers } from "@/pages/Servers";
 import { Admin } from "@/pages/Admin";
 import { Landing } from "@/pages/Landing";
+import { Docs } from "@/pages/Docs";
 
 function Router() {
   return (
     <Switch>
       {/* Public Landing Page */}
       <Route path="/" component={Landing} />
+      
+      {/* Documentation */}
+      <Route path="/docs" component={Docs} />
       
       {/* Mobile App Routes */}
       <Route path="/app" component={Home} />
