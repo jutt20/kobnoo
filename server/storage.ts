@@ -15,6 +15,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUserTier(userId: string, tier: string): Promise<void>;
   updateLastLogin(userId: string): Promise<void>;
+  updateFcmToken(userId: string, fcmToken: string): Promise<void>;
 
   // Servers
   getAllServers(): Promise<Server[]>;
@@ -37,6 +38,7 @@ export interface IStorage {
   // Admin Settings
   getAdminSettings(category: string): Promise<AdminSettings | undefined>;
   upsertAdminSettings(settings: InsertAdminSettings): Promise<AdminSettings>;
+  getAllClientSettings(): Promise<Record<string, any>>;
 }
 
 export class DbStorage implements IStorage {
@@ -64,6 +66,10 @@ export class DbStorage implements IStorage {
     await db.update(users).set({ lastLogin: new Date() }).where(eq(users.id, userId));
   }
 
+  async updateFcmToken(userId: string, fcmToken: string): Promise<void> {
+    await db.update(users).set({ fcmToken }).where(eq(users.id, userId));
+  }
+
   // Servers
   async getAllServers(): Promise<Server[]> {
     return await db.select().from(servers);
@@ -75,14 +81,13 @@ export class DbStorage implements IStorage {
   }
 
   async getRecommendedServer(tier: string): Promise<Server | undefined> {
-    const tierFilter = tier === 'premium' ? undefined : eq(servers.tier, 'free');
-    const query = db.select().from(servers).where(eq(servers.status, 'active'));
+    // Get all active servers
+    let allServers = await db.select().from(servers).where(eq(servers.status, 'active'));
     
-    if (tierFilter) {
-      query.where(tierFilter);
+    // Filter by tier if needed
+    if (tier !== 'premium') {
+      allServers = allServers.filter(s => s.tier === 'free');
     }
-    
-    const allServers = await query;
     
     // Find server with lowest load
     const sorted = allServers.sort((a: Server, b: Server) => a.currentLoad - b.currentLoad);
@@ -169,6 +174,50 @@ export class DbStorage implements IStorage {
       const result = await db.insert(adminSettings).values(settings).returning();
       return result[0];
     }
+  }
+
+  async getAllClientSettings(): Promise<Record<string, any>> {
+    const allSettings = await db.select().from(adminSettings).where(eq(adminSettings.enabled, true));
+    
+    const clientSafeSettings: Record<string, any> = {};
+    
+    for (const setting of allSettings) {
+      const config = setting.config as Record<string, any>;
+      
+      // Only return client-safe (public) keys, never secret keys
+      if (setting.category === 'stripe') {
+        clientSafeSettings.stripe = {
+          publishableKey: config.publishableKey || null,
+          // secretKey is NEVER sent to clients
+        };
+      } else if (setting.category === 'admob') {
+        clientSafeSettings.admob = {
+          appIdAndroid: config.appIdAndroid || null,
+          appIdIos: config.appIdIos || null,
+          bannerUnitId: config.bannerUnitId || null,
+          interstitialUnitId: config.interstitialUnitId || null,
+          rewardedUnitId: config.rewardedUnitId || null,
+        };
+      } else if (setting.category === 'firebase') {
+        clientSafeSettings.firebase = {
+          apiKey: config.apiKey || null,
+          authDomain: config.authDomain || null,
+          projectId: config.projectId || null,
+          storageBucket: config.storageBucket || null,
+          messagingSenderId: config.messagingSenderId || null,
+          appId: config.appId || null,
+          measurementId: config.measurementId || null,
+        };
+      } else if (setting.category === 'revenuecat') {
+        clientSafeSettings.revenuecat = {
+          apiKeyAndroid: config.apiKeyAndroid || null,
+          apiKeyIos: config.apiKeyIos || null,
+          // secretKey is NEVER sent to clients
+        };
+      }
+    }
+    
+    return clientSafeSettings;
   }
 }
 

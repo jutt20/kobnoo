@@ -36,6 +36,32 @@ export interface ConnectionStatus {
   sessionId?: string;
 }
 
+export interface ClientSettings {
+  stripe?: {
+    publishableKey: string | null;
+  };
+  admob?: {
+    appIdAndroid: string | null;
+    appIdIos: string | null;
+    bannerUnitId: string | null;
+    interstitialUnitId: string | null;
+    rewardedUnitId: string | null;
+  };
+  firebase?: {
+    apiKey: string | null;
+    authDomain: string | null;
+    projectId: string | null;
+    storageBucket: string | null;
+    messagingSenderId: string | null;
+    appId: string | null;
+    measurementId: string | null;
+  };
+  revenuecat?: {
+    apiKeyAndroid: string | null;
+    apiKeyIos: string | null;
+  };
+}
+
 // --- API Client ---
 
 const API_BASE = "/api/v1";
@@ -104,6 +130,19 @@ export const api = {
   subscription: {
     getUserSubscription: (userId: string) => 
       request<any>(`/user/subscription?userId=${userId}`, { method: 'GET' }),
+  },
+
+  user: {
+    updateFcmToken: (userId: string, fcmToken: string) =>
+      request<{ message: string }>('/user/fcm-token', {
+        method: 'POST',
+        body: JSON.stringify({ userId, fcmToken })
+      }),
+  },
+
+  settings: {
+    getClientSettings: () =>
+      request<ClientSettings>('/settings/client', { method: 'GET' }),
   },
 
   admin: {

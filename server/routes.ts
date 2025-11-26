@@ -274,6 +274,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update FCM token
+  app.post("/api/v1/user/fcm-token", async (req, res) => {
+    try {
+      const { userId, fcmToken } = z.object({
+        userId: z.string(),
+        fcmToken: z.string()
+      }).parse(req.body);
+
+      await storage.updateFcmToken(userId, fcmToken);
+      
+      res.json({ 
+        status: "success", 
+        data: { message: "FCM token updated successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Get all client-safe settings
+  app.get("/api/v1/settings/client", async (req, res) => {
+    try {
+      const settings = await storage.getAllClientSettings();
+      
+      res.json({ 
+        status: "success", 
+        data: settings,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch settings" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Seed initial servers if none exist
   const existingServers = await storage.getAllServers();
   if (existingServers.length === 0) {

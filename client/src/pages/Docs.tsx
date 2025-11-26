@@ -60,6 +60,7 @@ export function Docs() {
                 <NavItem id="servers-endpoints" label="Server Management" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="connection-endpoints" label="VPN Connection" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="subscription-endpoints" label="Subscriptions" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="settings-endpoints" label="Client Settings" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="admin-endpoints" label="Admin Settings" active={activeSection} onClick={scrollToSection} />
               </nav>
             </div>
@@ -226,6 +227,37 @@ class KobnooAPI {
     
     if (response.statusCode != 200) {
       throw Exception('Failed to stop connection');
+    }
+  }
+  
+  // Update FCM token for push notifications
+  static Future<void> updateFcmToken(String userId, String fcmToken) async {
+    final response = await http.post(
+      Uri.parse('\$baseUrl/user/fcm-token'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': userId,
+        'fcmToken': fcmToken,
+      }),
+    );
+    
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update FCM token');
+    }
+  }
+  
+  // Get all client settings (AdMob, Firebase, Stripe, RevenueCat)
+  static Future<Map<String, dynamic>> getClientSettings() async {
+    final response = await http.get(
+      Uri.parse('\$baseUrl/settings/client'),
+      headers: {'Content-Type': 'application/json'},
+    );
+    
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['data'];
+    } else {
+      throw Exception('Failed to fetch client settings');
     }
   }
 }`} 
@@ -559,6 +591,89 @@ String sessionId = result['sessionId'];
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+              />
+
+              <ApiEndpoint
+                method="POST"
+                path="/user/fcm-token"
+                description="Update Firebase Cloud Messaging token for push notifications."
+                requestBody={{
+                  userId: "user-uuid",
+                  fcmToken: "fcm_token_string_from_firebase"
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    message: "FCM token updated successfully"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                flutterExample={`// Get FCM token from Firebase
+String? fcmToken = await FirebaseMessaging.instance.getToken();
+
+// Update it on the server
+await KobnooAPI.updateFcmToken(userId, fcmToken!);`}
+                errorCodes={[
+                  { code: "VALIDATION_ERROR", message: "Invalid request data" }
+                ]}
+              />
+            </section>
+
+            {/* Settings Endpoints */}
+            <section id="settings-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">Client Settings</h2>
+              
+              <ApiEndpoint
+                method="GET"
+                path="/settings/client"
+                description="Retrieve all client-safe configuration keys including AdMob, Stripe, Firebase, and RevenueCat. This endpoint only returns public/publishable keys that are safe for mobile clients - never secret keys."
+                responseBody={{
+                  status: "success",
+                  data: {
+                    stripe: {
+                      publishableKey: "pk_live_..."
+                    },
+                    admob: {
+                      appIdAndroid: "ca-app-pub-...",
+                      appIdIos: "ca-app-pub-...",
+                      bannerUnitId: "ca-app-pub-.../banner",
+                      interstitialUnitId: "ca-app-pub-.../interstitial",
+                      rewardedUnitId: "ca-app-pub-.../rewarded"
+                    },
+                    firebase: {
+                      apiKey: "AIza...",
+                      authDomain: "project.firebaseapp.com",
+                      projectId: "project-id",
+                      storageBucket: "project.appspot.com",
+                      messagingSenderId: "123456789",
+                      appId: "1:123:web:abc",
+                      measurementId: "G-MEASUREMENT"
+                    },
+                    revenuecat: {
+                      apiKeyAndroid: "android_public_key",
+                      apiKeyIos: "ios_public_key"
+                    }
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                flutterExample={`// Fetch all client settings on app launch
+var settings = await KobnooAPI.getClientSettings();
+
+// Initialize Firebase
+await Firebase.initializeApp(
+  options: FirebaseOptions(
+    apiKey: settings['firebase']['apiKey'],
+    appId: settings['firebase']['appId'],
+    messagingSenderId: settings['firebase']['messagingSenderId'],
+    projectId: settings['firebase']['projectId'],
+  ),
+);
+
+// Initialize AdMob
+MobileAds.instance.initialize();
+
+// Initialize RevenueCat
+await Purchases.setup(settings['revenuecat']['apiKeyAndroid']);`}
               />
             </section>
 
