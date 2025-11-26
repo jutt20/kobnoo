@@ -1,5 +1,3 @@
-import { mockServers, mockUser } from "./mockData";
-
 // --- Types ---
 
 export interface ApiResponse<T> {
@@ -17,70 +15,105 @@ export interface UserProfile {
   id: string;
   email: string;
   tier: "free" | "premium";
-  created_at: string;
+  createdAt: string;
 }
 
-export interface SubscriptionPlan {
+export interface Server {
   id: string;
-  name: string;
-  price: number;
-  currency: string;
-  interval: "month" | "year";
+  country: string;
+  city: string;
+  flag: string;
+  ipAddress: string;
+  ping: number;
+  currentLoad: number;
+  tier: string;
+  category: string;
+  status: string;
 }
 
 export interface ConnectionStatus {
   connected: boolean;
-  serverId?: string;
-  startTime?: string;
-  duration?: number;
-  bytesReceived?: number;
-  bytesSent?: number;
+  sessionId?: string;
 }
 
 // --- API Client ---
 
 const API_BASE = "/api/v1";
 
-async function mockRequest<T>(endpoint: string, method: string, body?: any): Promise<ApiResponse<T>> {
-  console.log(`[API Mock] ${method} ${API_BASE}${endpoint}`, body);
-  
-  // Simulate network latency
-  await new Promise(resolve => setTimeout(resolve, 600));
+async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
 
-  return {
-    status: "success",
-    data: {} as T, // In a real app, this would be the actual data
-    timestamp: new Date().toISOString()
-  };
+  const data = await response.json();
+
+  if (data.status === "error") {
+    throw new Error(data.error.message || "API request failed");
+  }
+
+  return data.data as T;
 }
 
 export const api = {
   auth: {
-    register: (data: any) => mockRequest<{ token: string; user: UserProfile }>('/auth/register', 'POST', data),
-    login: (data: any) => mockRequest<{ token: string; user: UserProfile }>('/auth/login', 'POST', data),
-    social: (provider: string) => mockRequest<{ token: string }>('/auth/social', 'POST', { provider }),
-    getProfile: () => mockRequest<UserProfile>('/user/profile', 'GET'),
-    updateProfile: (data: any) => mockRequest<UserProfile>('/user/profile', 'PUT', data),
-  },
-
-  subscription: {
-    getPlans: () => mockRequest<SubscriptionPlan[]>('/subscription/plans', 'GET'),
-    validate: (receipt: string) => mockRequest<{ valid: boolean }>('/subscription/validate', 'POST', { receipt }),
-    getUserSubscription: () => mockRequest<{ plan: string; expires: string }>('/user/subscription', 'GET'),
-    cancelSubscription: () => mockRequest<{ status: string }>('/user/subscription', 'DELETE'),
+    register: (email: string, passwordHash: string) => 
+      request<{ user: UserProfile }>('/auth/register', { 
+        method: 'POST', 
+        body: JSON.stringify({ email, passwordHash }) 
+      }),
+      
+    login: (email: string, passwordHash: string) => 
+      request<{ user: UserProfile }>('/auth/login', { 
+        method: 'POST', 
+        body: JSON.stringify({ email, passwordHash }) 
+      }),
   },
 
   servers: {
-    getAll: () => mockRequest<typeof mockServers>('/servers', 'GET'),
-    getRecommended: () => mockRequest<typeof mockServers[0]>('/servers/recommended', 'GET'),
-    getStatus: (id: string) => mockRequest<{ status: 'active' | 'maintenance'; load: number }>(`/servers/${id}/status`, 'GET'),
-    getCategories: () => mockRequest<string[]>('/servers/categories', 'GET'),
+    getAll: () => 
+      request<Server[]>('/servers', { method: 'GET' }),
+      
+    getRecommended: (tier: string = 'free') => 
+      request<Server>(`/servers/recommended?tier=${tier}`, { method: 'GET' }),
+      
+    getStatus: (serverId: string) => 
+      request<{ status: string; load: number }>(`/servers/${serverId}/status`, { method: 'GET' }),
   },
 
   connection: {
-    start: (serverId: string) => mockRequest<{ config: string }>('/connection/start', 'POST', { serverId }),
-    stop: () => mockRequest<{ duration: number }>('/connection/stop', 'POST'),
-    getStatus: () => mockRequest<ConnectionStatus>('/connection/status', 'GET'),
-    getConfig: () => mockRequest<{ protocol: string; keys: any }>('/connection/config', 'GET'),
+    start: (userId: string, serverId: string) => 
+      request<{ sessionId: string; config: string }>('/connection/start', { 
+        method: 'POST', 
+        body: JSON.stringify({ userId, serverId }) 
+      }),
+      
+    stop: (sessionId: string, bytesReceived: number, bytesSent: number) => 
+      request<{ message: string }>('/connection/stop', { 
+        method: 'POST', 
+        body: JSON.stringify({ sessionId, bytesReceived, bytesSent }) 
+      }),
+      
+    getStatus: (userId: string) => 
+      request<ConnectionStatus>(`/connection/status?userId=${userId}`, { method: 'GET' }),
+  },
+
+  subscription: {
+    getUserSubscription: (userId: string) => 
+      request<any>(`/user/subscription?userId=${userId}`, { method: 'GET' }),
+  },
+
+  admin: {
+    getSettings: (category: string) => 
+      request<any>(`/admin/settings/${category}`, { method: 'GET' }),
+      
+    updateSettings: (category: string, config: any, enabled: boolean = true) => 
+      request<any>('/admin/settings', { 
+        method: 'POST', 
+        body: JSON.stringify({ category, config, enabled }) 
+      }),
   }
 };

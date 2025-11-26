@@ -1,15 +1,298 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { insertUserSchema, insertServerSchema, insertSessionSchema, insertSubscriptionSchema, insertAdminSettingsSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // Auth endpoints
+  app.post("/api/v1/auth/register", async (req, res) => {
+    try {
+      const { email, passwordHash } = insertUserSchema.parse(req.body);
+      
+      // Check if user exists
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(400).json({ 
+          status: "error", 
+          error: { code: "AUTH_001", message: "User already exists" },
+          timestamp: new Date().toISOString()
+        });
+      }
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+      // Hash password
+      const hashedPassword = await bcrypt.hash(passwordHash, 10);
+      
+      const user = await storage.createUser({ email, passwordHash: hashedPassword });
+      
+      res.json({ 
+        status: "success", 
+        data: { user: { id: user.id, email: user.email, tier: user.tier } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.post("/api/v1/auth/login", async (req, res) => {
+    try {
+      const { email, passwordHash } = req.body;
+      
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ 
+          status: "error", 
+          error: { code: "AUTH_002", message: "Invalid credentials" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const validPassword = await bcrypt.compare(passwordHash, user.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({ 
+          status: "error", 
+          error: { code: "AUTH_002", message: "Invalid credentials" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      await storage.updateLastLogin(user.id);
+      
+      res.json({ 
+        status: "success", 
+        data: { user: { id: user.id, email: user.email, tier: user.tier } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Internal server error" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Server endpoints
+  app.get("/api/v1/servers", async (req, res) => {
+    try {
+      const servers = await storage.getAllServers();
+      res.json({ 
+        status: "success", 
+        data: servers,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch servers" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/servers/recommended", async (req, res) => {
+    try {
+      const tier = req.query.tier as string || 'free';
+      const server = await storage.getRecommendedServer(tier);
+      
+      if (!server) {
+        return res.status(404).json({ 
+          status: "error", 
+          error: { code: "NOT_FOUND", message: "No servers available" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      res.json({ 
+        status: "success", 
+        data: server,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to get recommendation" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/servers/:id/status", async (req, res) => {
+    try {
+      const server = await storage.getServerById(req.params.id);
+      
+      if (!server) {
+        return res.status(404).json({ 
+          status: "error", 
+          error: { code: "NOT_FOUND", message: "Server not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      res.json({ 
+        status: "success", 
+        data: { status: server.status, load: server.currentLoad },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to get server status" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Connection endpoints
+  app.post("/api/v1/connection/start", async (req, res) => {
+    try {
+      const { userId, serverId } = req.body;
+      
+      const session = await storage.createSession({
+        userId,
+        serverId,
+        protocol: 'wireguard',
+        endTime: null,
+        bytesReceived: 0,
+        bytesSent: 0
+      });
+      
+      res.json({ 
+        status: "success", 
+        data: { sessionId: session.id, config: "wireguard_config_placeholder" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "CONNECTION_ERROR", message: "Failed to start connection" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.post("/api/v1/connection/stop", async (req, res) => {
+    try {
+      const { sessionId, bytesReceived, bytesSent } = req.body;
+      
+      await storage.endSession(sessionId, bytesReceived || 0, bytesSent || 0);
+      
+      res.json({ 
+        status: "success", 
+        data: { message: "Connection stopped" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "CONNECTION_ERROR", message: "Failed to stop connection" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/connection/status", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      const session = await storage.getActiveSession(userId);
+      
+      res.json({ 
+        status: "success", 
+        data: session ? { connected: true, sessionId: session.id } : { connected: false },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to get connection status" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Subscription endpoints
+  app.get("/api/v1/user/subscription", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      const subscription = await storage.getUserSubscription(userId);
+      
+      res.json({ 
+        status: "success", 
+        data: subscription || null,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch subscription" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Admin endpoints
+  app.get("/api/v1/admin/settings/:category", async (req, res) => {
+    try {
+      const settings = await storage.getAdminSettings(req.params.category);
+      res.json({ 
+        status: "success", 
+        data: settings || null,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch settings" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.post("/api/v1/admin/settings", async (req, res) => {
+    try {
+      const settings = insertAdminSettingsSchema.parse(req.body);
+      const result = await storage.upsertAdminSettings(settings);
+      
+      res.json({ 
+        status: "success", 
+        data: result,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid settings data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Seed initial servers if none exist
+  const existingServers = await storage.getAllServers();
+  if (existingServers.length === 0) {
+    const initialServers = [
+      { id: '1', country: 'United States', city: 'New York', flag: '🇺🇸', ipAddress: '104.22.11.1', ping: 24, currentLoad: 45, tier: 'free', category: 'standard', status: 'active', capacity: 1000 },
+      { id: '2', country: 'United States', city: 'Los Angeles', flag: '🇺🇸', ipAddress: '104.22.11.2', ping: 65, currentLoad: 30, tier: 'premium', category: 'streaming', status: 'active', capacity: 1000 },
+      { id: '3', country: 'United Kingdom', city: 'London', flag: '🇬🇧', ipAddress: '104.22.11.3', ping: 110, currentLoad: 60, tier: 'premium', category: 'streaming', status: 'active', capacity: 1000 },
+      { id: '4', country: 'Germany', city: 'Frankfurt', flag: '🇩🇪', ipAddress: '104.22.11.4', ping: 120, currentLoad: 25, tier: 'free', category: 'gaming', status: 'active', capacity: 1000 },
+      { id: '5', country: 'Japan', city: 'Tokyo', flag: '🇯🇵', ipAddress: '104.22.11.5', ping: 180, currentLoad: 15, tier: 'premium', category: 'gaming', status: 'active', capacity: 1000 },
+      { id: '6', country: 'Singapore', city: 'Singapore', flag: '🇸🇬', ipAddress: '104.22.11.6', ping: 210, currentLoad: 40, tier: 'free', category: 'standard', status: 'active', capacity: 1000 },
+      { id: '7', country: 'Canada', city: 'Toronto', flag: '🇨🇦', ipAddress: '104.22.11.7', ping: 45, currentLoad: 20, tier: 'free', category: 'standard', status: 'active', capacity: 1000 },
+      { id: '8', country: 'Australia', city: 'Sydney', flag: '🇦🇺', ipAddress: '104.22.11.8', ping: 250, currentLoad: 10, tier: 'premium', category: 'streaming', status: 'active', capacity: 1000 },
+    ];
+
+    for (const server of initialServers) {
+      await storage.createServer(server);
+    }
+  }
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

@@ -2,14 +2,27 @@ import React from "react";
 import { MobileLayout } from "@/components/layout/MobileLayout";
 import { ConnectButton } from "@/components/vpn/ConnectButton";
 import mapBg from "@assets/generated_images/dark_schematic_world_map_background.png";
-import { mockServers } from "@/lib/mockData";
 import { Globe, Signal, Lock } from "lucide-react";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 export function Home() {
   const [isConnected, setIsConnected] = React.useState(false);
-  const [selectedServer, setSelectedServer] = React.useState(mockServers[0]);
   const [duration, setDuration] = React.useState(0);
+
+  const { data: servers = [] } = useQuery({
+    queryKey: ['servers'],
+    queryFn: () => api.servers.getAll(),
+  });
+
+  const [selectedServer, setSelectedServer] = React.useState(servers[0]);
+
+  React.useEffect(() => {
+    if (servers.length > 0 && !selectedServer) {
+      setSelectedServer(servers[0]);
+    }
+  }, [servers, selectedServer]);
 
   React.useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -27,6 +40,16 @@ export function Home() {
     const s = secs % 60;
     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
+
+  if (!selectedServer) {
+    return (
+      <MobileLayout>
+        <div className="flex items-center justify-center h-full">
+          <div className="text-muted-foreground">Loading...</div>
+        </div>
+      </MobileLayout>
+    );
+  }
 
   return (
     <MobileLayout>
@@ -79,7 +102,7 @@ export function Home() {
           </div>
           <div className="glass-panel rounded-xl p-3 flex flex-col items-center text-center">
             <span className="text-xs text-muted-foreground mb-1">IP Address</span>
-            <span className="font-mono font-bold text-white">{isConnected ? "104.22.14.2" : "Exposed"}</span>
+            <span className="font-mono font-bold text-white">{isConnected ? selectedServer.ipAddress : "Exposed"}</span>
           </div>
         </div>
 
@@ -87,7 +110,7 @@ export function Home() {
         <div className="w-full mt-6 relative z-10">
           <p className="text-xs text-muted-foreground mb-3 font-mono uppercase tracking-widest ml-1">Recent Servers</p>
           <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
-            {mockServers.slice(0, 4).map(server => (
+            {servers.slice(0, 4).map(server => (
               <button 
                 key={server.id}
                 onClick={() => setSelectedServer(server)}
