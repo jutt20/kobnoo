@@ -48,6 +48,7 @@ export function Docs() {
               <h4 className="font-bold text-white mb-2 px-2">Getting Started</h4>
               <nav className="space-y-1">
                 <NavItem id="introduction" label="Introduction" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="flutter-setup" label="Flutter Integration" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="authentication" label="Authentication" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="errors" label="Error Handling" active={activeSection} onClick={scrollToSection} />
               </nav>
@@ -92,6 +93,215 @@ export function Docs() {
                   </div>
                   <code className="text-sm text-green-400 font-mono">HTTPS only (TLS 1.3)</code>
                 </div>
+              </div>
+            </section>
+
+            {/* Flutter Integration Guide */}
+            <section id="flutter-setup" className="space-y-6">
+              <h2 className="text-3xl font-display font-bold text-white">Flutter Mobile Integration</h2>
+              <p className="text-muted-foreground">
+                Follow this guide to integrate Kòbnoo VPN APIs into your Flutter mobile application.
+              </p>
+
+              <div className="space-y-4">
+                <h3 className="text-xl font-bold text-white">1. Add Dependencies</h3>
+                <p className="text-sm text-muted-foreground">Add the HTTP package to your pubspec.yaml:</p>
+                <CodeBlock 
+                  language="yaml" 
+                  code={`dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.1.0
+  shared_preferences: ^2.2.2`} 
+                />
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-xl font-bold text-white">2. Create API Service Class</h3>
+                <p className="text-sm text-muted-foreground">Create a file <code className="text-primary bg-primary/10 px-1 rounded">lib/services/kobnoo_api.dart</code>:</p>
+                <CodeBlock 
+                  language="dart" 
+                  code={`import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class KobnooAPI {
+  static const String baseUrl = 'https://api.kobnoo.com/api/v1';
+  
+  // Register new user
+  static Future<Map<String, dynamic>> register(String email, String password) async {
+    final response = await http.post(
+      Uri.parse('\$baseUrl/auth/register'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'passwordHash': password, // Hash this in production!
+      }),
+    );
+    
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to register: \${response.body}');
+    }
+  }
+  
+  // Login user
+  static Future<Map<String, dynamic>> login(String email, String password) async {
+    final response = await http.post(
+      Uri.parse('\$baseUrl/auth/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'passwordHash': password,
+      }),
+    );
+    
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to login: \${response.body}');
+    }
+  }
+  
+  // Get all servers
+  static Future<List<dynamic>> getServers() async {
+    final response = await http.get(
+      Uri.parse('\$baseUrl/servers'),
+      headers: {'Content-Type': 'application/json'},
+    );
+    
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['data'] as List;
+    } else {
+      throw Exception('Failed to fetch servers');
+    }
+  }
+  
+  // Get recommended server
+  static Future<Map<String, dynamic>> getRecommendedServer(String tier) async {
+    final response = await http.get(
+      Uri.parse('\$baseUrl/servers/recommended?tier=\$tier'),
+      headers: {'Content-Type': 'application/json'},
+    );
+    
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['data'];
+    } else {
+      throw Exception('Failed to get recommended server');
+    }
+  }
+  
+  // Start VPN connection
+  static Future<Map<String, dynamic>> startConnection(String userId, String serverId) async {
+    final response = await http.post(
+      Uri.parse('\$baseUrl/connection/start'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userId': userId,
+        'serverId': serverId,
+      }),
+    );
+    
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['data'];
+    } else {
+      throw Exception('Failed to start connection');
+    }
+  }
+  
+  // Stop VPN connection
+  static Future<void> stopConnection(String sessionId, int bytesReceived, int bytesSent) async {
+    final response = await http.post(
+      Uri.parse('\$baseUrl/connection/stop'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'sessionId': sessionId,
+        'bytesReceived': bytesReceived,
+        'bytesSent': bytesSent,
+      }),
+    );
+    
+    if (response.statusCode != 200) {
+      throw Exception('Failed to stop connection');
+    }
+  }
+}`} 
+                />
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-xl font-bold text-white">3. Usage Example in Flutter Widget</h3>
+                <CodeBlock 
+                  language="dart" 
+                  code={`import 'package:flutter/material.dart';
+import 'services/kobnoo_api.dart';
+
+class ServerListPage extends StatefulWidget {
+  @override
+  _ServerListPageState createState() => _ServerListPageState();
+}
+
+class _ServerListPageState extends State<ServerListPage> {
+  List<dynamic> servers = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadServers();
+  }
+
+  Future<void> loadServers() async {
+    try {
+      final serverList = await KobnooAPI.getServers();
+      setState(() {
+        servers = serverList;
+        isLoading = false;
+      });
+    } catch (e) {
+      print('Error loading servers: \$e');
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return Center(child: CircularProgressIndicator());
+    }
+
+    return ListView.builder(
+      itemCount: servers.length,
+      itemBuilder: (context, index) {
+        final server = servers[index];
+        return ListTile(
+          leading: Text(server['flag'], style: TextStyle(fontSize: 32)),
+          title: Text('\${server['city']}, \${server['country']}'),
+          subtitle: Text('Load: \${server['currentLoad']}% • Ping: \${server['ping']}ms'),
+          onTap: () {
+            // Handle server selection
+          },
+        );
+      },
+    );
+  }
+}`} 
+                />
+              </div>
+
+              <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4">
+                <h4 className="font-bold text-yellow-400 mb-2">Security Best Practices</h4>
+                <ul className="space-y-2 text-sm text-yellow-300">
+                  <li>• Always hash passwords using bcrypt or similar before sending to API</li>
+                  <li>• Store user tokens securely using flutter_secure_storage package</li>
+                  <li>• Never hardcode API keys in your Flutter app - use environment variables</li>
+                  <li>• Implement certificate pinning for production apps</li>
+                </ul>
               </div>
             </section>
 
@@ -165,6 +375,11 @@ export function Docs() {
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+                flutterExample={`final result = await KobnooAPI.register(
+  'user@example.com',
+  'password123'
+);
+print('User ID: \${result['data']['user']['id']}');`}
                 errorCodes={[
                   { code: "AUTH_001", message: "User already exists" },
                   { code: "VALIDATION_ERROR", message: "Invalid email or password format" }
@@ -190,6 +405,11 @@ export function Docs() {
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+                flutterExample={`final result = await KobnooAPI.login(
+  'user@example.com',
+  'password123'
+);
+String userId = result['data']['user']['id'];`}
                 errorCodes={[
                   { code: "AUTH_002", message: "Invalid credentials" }
                 ]}
@@ -223,6 +443,10 @@ export function Docs() {
                   ],
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+                flutterExample={`List<dynamic> servers = await KobnooAPI.getServers();
+for (var server in servers) {
+  print('\${server['city']}: \${server['ping']}ms');
+}`}
               />
 
               <ApiEndpoint
@@ -248,28 +472,10 @@ export function Docs() {
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+                flutterExample={`var server = await KobnooAPI.getRecommendedServer('premium');
+print('Best server: \${server['city']}');`}
                 errorCodes={[
                   { code: "NOT_FOUND", message: "No servers available" }
-                ]}
-              />
-
-              <ApiEndpoint
-                method="GET"
-                path="/servers/:id/status"
-                description="Get real-time status and load metrics for a specific server."
-                pathParams={[
-                  { name: "id", type: "string", description: "Server ID" }
-                ]}
-                responseBody={{
-                  status: "success",
-                  data: {
-                    status: "active",
-                    load: 45
-                  },
-                  timestamp: "2024-11-26T10:30:00Z"
-                }}
-                errorCodes={[
-                  { code: "NOT_FOUND", message: "Server not found" }
                 ]}
               />
             </section>
@@ -294,6 +500,12 @@ export function Docs() {
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
+                flutterExample={`var result = await KobnooAPI.startConnection(
+  userId,
+  serverId
+);
+String sessionId = result['sessionId'];
+// Use config to initialize VPN`}
                 errorCodes={[
                   { code: "CONNECTION_ERROR", message: "Failed to start connection" }
                 ]}
@@ -315,23 +527,11 @@ export function Docs() {
                   },
                   timestamp: "2024-11-26T10:30:00Z"
                 }}
-              />
-
-              <ApiEndpoint
-                method="GET"
-                path="/connection/status"
-                description="Check if user has an active VPN connection."
-                queryParams={[
-                  { name: "userId", type: "string", required: true, description: "User ID" }
-                ]}
-                responseBody={{
-                  status: "success",
-                  data: {
-                    connected: true,
-                    sessionId: "session-uuid"
-                  },
-                  timestamp: "2024-11-26T10:30:00Z"
-                }}
+                flutterExample={`await KobnooAPI.stopConnection(
+  sessionId,
+  1048576, // bytes received
+  524288   // bytes sent
+);`}
               />
             </section>
 
@@ -438,7 +638,7 @@ function NavItem({ id, label, active, onClick }: any) {
   );
 }
 
-function ApiEndpoint({ method, path, description, requestBody, responseBody, queryParams, pathParams, errorCodes }: any) {
+function ApiEndpoint({ method, path, description, requestBody, responseBody, queryParams, pathParams, errorCodes, flutterExample }: any) {
   return (
     <div className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
       <div className="p-4 flex items-center gap-4 border-b border-white/10 bg-white/5">
@@ -498,6 +698,16 @@ function ApiEndpoint({ method, path, description, requestBody, responseBody, que
           <h4 className="text-sm font-bold text-white mb-3">Response (200 OK)</h4>
           <CodeBlock language="json" code={JSON.stringify(responseBody, null, 2)} />
         </div>
+
+        {flutterExample && (
+          <div>
+            <h4 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
+              <span>Flutter Example</span>
+              <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-400 border-blue-400/30">Dart</Badge>
+            </h4>
+            <CodeBlock language="dart" code={flutterExample} />
+          </div>
+        )}
 
         {errorCodes && errorCodes.length > 0 && (
           <div>
