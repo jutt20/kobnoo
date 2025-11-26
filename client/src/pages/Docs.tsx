@@ -4,6 +4,7 @@ import { ChevronLeft, Copy, Check, Server, Shield, Zap, Lock } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function Docs() {
   const [activeSection, setActiveSection] = React.useState("introduction");
@@ -48,17 +49,17 @@ export function Docs() {
               <nav className="space-y-1">
                 <NavItem id="introduction" label="Introduction" active={activeSection} onClick={scrollToSection} />
                 <NavItem id="authentication" label="Authentication" active={activeSection} onClick={scrollToSection} />
-                <NavItem id="errors" label="Errors" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="errors" label="Error Handling" active={activeSection} onClick={scrollToSection} />
               </nav>
             </div>
             <div>
-              <h4 className="font-bold text-white mb-2 px-2">Resources</h4>
+              <h4 className="font-bold text-white mb-2 px-2">Endpoints</h4>
               <nav className="space-y-1">
-                <NavItem id="auth-endpoints" label="Auth" active={activeSection} onClick={scrollToSection} />
-                <NavItem id="user-endpoints" label="User" active={activeSection} onClick={scrollToSection} />
-                <NavItem id="servers-endpoints" label="Servers" active={activeSection} onClick={scrollToSection} />
-                <NavItem id="connection-endpoints" label="Connection" active={activeSection} onClick={scrollToSection} />
-                <NavItem id="subscription-endpoints" label="Subscription" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="auth-endpoints" label="Authentication" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="servers-endpoints" label="Server Management" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="connection-endpoints" label="VPN Connection" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="subscription-endpoints" label="Subscriptions" active={activeSection} onClick={scrollToSection} />
+                <NavItem id="admin-endpoints" label="Admin Settings" active={activeSection} onClick={scrollToSection} />
               </nav>
             </div>
           </div>
@@ -70,19 +71,26 @@ export function Docs() {
             
             {/* Introduction */}
             <section id="introduction" className="space-y-4">
-              <h1 className="text-4xl font-display font-bold text-white">Introduction</h1>
+              <h1 className="text-4xl font-display font-bold text-white">API Documentation</h1>
               <p className="text-lg text-muted-foreground leading-relaxed">
-                The Kòbnoo API provides programmatic access to our global VPN network. 
-                It allows developers to integrate secure connectivity features into their applications, 
-                manage user subscriptions, and monitor server status in real-time.
+                The Kòbnoo VPN API provides comprehensive access to our global VPN infrastructure. 
+                This RESTful API enables developers to build custom VPN clients, manage user accounts, 
+                monitor server health, and integrate secure connectivity into any application.
               </p>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex items-center gap-4">
-                <div className="bg-primary/20 p-2 rounded-lg">
-                  <Shield className="w-6 h-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white">Base URL</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Shield className="w-5 h-5 text-primary" />
+                    <h3 className="font-bold text-white">Base URL</h3>
+                  </div>
                   <code className="text-sm text-primary font-mono">https://api.kobnoo.com/api/v1</code>
+                </div>
+                <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Lock className="w-5 h-5 text-green-500" />
+                    <h3 className="font-bold text-white">Protocol</h3>
+                  </div>
+                  <code className="text-sm text-green-400 font-mono">HTTPS only (TLS 1.3)</code>
                 </div>
               </div>
             </section>
@@ -91,69 +99,322 @@ export function Docs() {
             <section id="authentication" className="space-y-4">
               <h2 className="text-3xl font-display font-bold text-white">Authentication</h2>
               <p className="text-muted-foreground">
-                The API uses Bearer Token authentication. You must include your API key in the 
-                <code className="text-primary bg-primary/10 px-1.5 py-0.5 rounded mx-1">Authorization</code> 
-                header of every request.
+                All API requests require authentication using Bearer tokens. Include your API key in the Authorization header:
               </p>
               <CodeBlock 
                 language="bash" 
-                code={`curl https://api.kobnoo.com/api/v1/user/profile \\
-  -H "Authorization: Bearer YOUR_API_KEY"`} 
+                code={`curl https://api.kobnoo.com/api/v1/servers \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
+  -H "Content-Type: application/json"`} 
+              />
+              <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mt-4">
+                <p className="text-sm text-blue-400">
+                  <strong>Note:</strong> Keep your API keys secure and never commit them to version control. 
+                  Use environment variables to store sensitive credentials.
+                </p>
+              </div>
+            </section>
+
+            {/* Error Handling */}
+            <section id="errors" className="space-y-4">
+              <h2 className="text-3xl font-display font-bold text-white">Error Handling</h2>
+              <p className="text-muted-foreground">
+                The API uses standard HTTP status codes and returns detailed error messages in a consistent format:
+              </p>
+              <CodeBlock 
+                language="json" 
+                code={`{
+  "status": "error",
+  "error": {
+    "code": "AUTH_002",
+    "message": "Invalid credentials",
+    "details": {}
+  },
+  "timestamp": "2024-11-26T10:30:00Z"
+}`} 
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                <ErrorCode code="200" desc="Success - Request completed successfully" color="green" />
+                <ErrorCode code="400" desc="Bad Request - Invalid request parameters" color="yellow" />
+                <ErrorCode code="401" desc="Unauthorized - Missing or invalid API key" color="red" />
+                <ErrorCode code="404" desc="Not Found - Resource doesn't exist" color="orange" />
+                <ErrorCode code="500" desc="Server Error - Internal system failure" color="red" />
+              </div>
+            </section>
+
+            {/* Auth Endpoints */}
+            <section id="auth-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">Authentication Endpoints</h2>
+              
+              <ApiEndpoint
+                method="POST"
+                path="/auth/register"
+                description="Register a new user account with email and password."
+                requestBody={{
+                  email: "user@example.com",
+                  passwordHash: "hashed_password_string"
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    user: {
+                      id: "uuid-here",
+                      email: "user@example.com",
+                      tier: "free"
+                    }
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                errorCodes={[
+                  { code: "AUTH_001", message: "User already exists" },
+                  { code: "VALIDATION_ERROR", message: "Invalid email or password format" }
+                ]}
+              />
+
+              <ApiEndpoint
+                method="POST"
+                path="/auth/login"
+                description="Authenticate user and receive session token."
+                requestBody={{
+                  email: "user@example.com",
+                  passwordHash: "hashed_password_string"
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    user: {
+                      id: "uuid-here",
+                      email: "user@example.com",
+                      tier: "premium"
+                    }
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                errorCodes={[
+                  { code: "AUTH_002", message: "Invalid credentials" }
+                ]}
               />
             </section>
 
-            {/* Endpoints Documentation */}
-            <EndpointSection 
-              id="auth-endpoints"
-              title="Auth Endpoints"
-              endpoints={[
-                { method: 'POST', path: '/auth/register', desc: 'Register a new user account.' },
-                { method: 'POST', path: '/auth/login', desc: 'Authenticate user and receive JWT.' },
-                { method: 'POST', path: '/auth/social', desc: 'Login with social provider (Google/Apple).' },
-              ]}
-            />
+            {/* Server Endpoints */}
+            <section id="servers-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">Server Management</h2>
+              
+              <ApiEndpoint
+                method="GET"
+                path="/servers"
+                description="Retrieve list of all available VPN servers worldwide."
+                responseBody={{
+                  status: "success",
+                  data: [
+                    {
+                      id: "1",
+                      country: "United States",
+                      city: "New York",
+                      flag: "🇺🇸",
+                      ipAddress: "104.22.11.1",
+                      ping: 24,
+                      currentLoad: 45,
+                      tier: "free",
+                      category: "standard",
+                      status: "active",
+                      capacity: 1000
+                    }
+                  ],
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
 
-            <EndpointSection 
-              id="user-endpoints"
-              title="User Endpoints"
-              endpoints={[
-                { method: 'GET', path: '/user/profile', desc: 'Retrieve current user profile information.' },
-                { method: 'PUT', path: '/user/profile', desc: 'Update user profile settings.' },
-              ]}
-            />
+              <ApiEndpoint
+                method="GET"
+                path="/servers/recommended"
+                description="Get the optimal server based on user tier and current load."
+                queryParams={[
+                  { name: "tier", type: "string", required: false, description: "User tier (free/premium)", default: "free" }
+                ]}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    id: "4",
+                    country: "Germany",
+                    city: "Frankfurt",
+                    flag: "🇩🇪",
+                    ipAddress: "104.22.11.4",
+                    ping: 120,
+                    currentLoad: 25,
+                    tier: "free",
+                    category: "gaming",
+                    status: "active"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                errorCodes={[
+                  { code: "NOT_FOUND", message: "No servers available" }
+                ]}
+              />
 
-            <EndpointSection 
-              id="servers-endpoints"
-              title="Server Endpoints"
-              endpoints={[
-                { method: 'GET', path: '/servers', desc: 'List all available VPN servers.' },
-                { method: 'GET', path: '/servers/recommended', desc: 'Get the optimal server for the user.' },
-                { method: 'GET', path: '/servers/{id}/status', desc: 'Get real-time status of a specific server.' },
-                { method: 'GET', path: '/servers/categories', desc: 'List server categories (Streaming, Gaming).' },
-              ]}
-            />
+              <ApiEndpoint
+                method="GET"
+                path="/servers/:id/status"
+                description="Get real-time status and load metrics for a specific server."
+                pathParams={[
+                  { name: "id", type: "string", description: "Server ID" }
+                ]}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    status: "active",
+                    load: 45
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                errorCodes={[
+                  { code: "NOT_FOUND", message: "Server not found" }
+                ]}
+              />
+            </section>
 
-            <EndpointSection 
-              id="connection-endpoints"
-              title="Connection Endpoints"
-              endpoints={[
-                { method: 'POST', path: '/connection/start', desc: 'Initiate a VPN connection session.' },
-                { method: 'POST', path: '/connection/stop', desc: 'Terminate active connection.' },
-                { method: 'GET', path: '/connection/status', desc: 'Get current connection metrics.' },
-                { method: 'GET', path: '/connection/config', desc: 'Download WireGuard/OpenVPN configuration.' },
-              ]}
-            />
+            {/* Connection Endpoints */}
+            <section id="connection-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">VPN Connection</h2>
+              
+              <ApiEndpoint
+                method="POST"
+                path="/connection/start"
+                description="Initiate a VPN connection session to a specific server."
+                requestBody={{
+                  userId: "user-uuid",
+                  serverId: "1"
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    sessionId: "session-uuid",
+                    config: "wireguard_config_placeholder"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+                errorCodes={[
+                  { code: "CONNECTION_ERROR", message: "Failed to start connection" }
+                ]}
+              />
 
-            <EndpointSection 
-              id="subscription-endpoints"
-              title="Subscription Endpoints"
-              endpoints={[
-                { method: 'GET', path: '/subscription/plans', desc: 'List available subscription tiers.' },
-                { method: 'POST', path: '/subscription/validate', desc: 'Validate IAP receipt (iOS/Android).' },
-                { method: 'GET', path: '/user/subscription', desc: 'Get current subscription details.' },
-                { method: 'DELETE', path: '/user/subscription', desc: 'Cancel recurring subscription.' },
-              ]}
-            />
+              <ApiEndpoint
+                method="POST"
+                path="/connection/stop"
+                description="Terminate an active VPN connection and log session data."
+                requestBody={{
+                  sessionId: "session-uuid",
+                  bytesReceived: 1048576,
+                  bytesSent: 524288
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    message: "Connection stopped"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
+
+              <ApiEndpoint
+                method="GET"
+                path="/connection/status"
+                description="Check if user has an active VPN connection."
+                queryParams={[
+                  { name: "userId", type: "string", required: true, description: "User ID" }
+                ]}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    connected: true,
+                    sessionId: "session-uuid"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
+            </section>
+
+            {/* Subscription Endpoints */}
+            <section id="subscription-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">Subscription Management</h2>
+              
+              <ApiEndpoint
+                method="GET"
+                path="/user/subscription"
+                description="Retrieve current subscription details for a user."
+                queryParams={[
+                  { name: "userId", type: "string", required: true, description: "User ID" }
+                ]}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    id: "sub-uuid",
+                    userId: "user-uuid",
+                    plan: "premium_monthly",
+                    status: "active",
+                    startDate: "2024-01-01T00:00:00Z",
+                    expiresAt: "2024-12-31T23:59:59Z",
+                    stripeSubscriptionId: "sub_xyz123"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
+            </section>
+
+            {/* Admin Endpoints */}
+            <section id="admin-endpoints" className="space-y-8">
+              <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">Admin Settings</h2>
+              
+              <ApiEndpoint
+                method="GET"
+                path="/admin/settings/:category"
+                description="Retrieve integration configuration for a specific category."
+                pathParams={[
+                  { name: "category", type: "string", description: "Category (stripe/admob/firebase)" }
+                ]}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    id: "setting-uuid",
+                    category: "stripe",
+                    config: {
+                      publishableKey: "pk_live_...",
+                      secretKey: "sk_live_..."
+                    },
+                    enabled: true,
+                    updatedAt: "2024-11-26T10:30:00Z"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
+
+              <ApiEndpoint
+                method="POST"
+                path="/admin/settings"
+                description="Create or update integration configuration settings."
+                requestBody={{
+                  category: "admob",
+                  config: {
+                    appIdAndroid: "ca-app-pub-...",
+                    appIdIos: "ca-app-pub-...",
+                    bannerUnitId: "ca-app-pub-..."
+                  },
+                  enabled: true
+                }}
+                responseBody={{
+                  status: "success",
+                  data: {
+                    id: "setting-uuid",
+                    category: "admob",
+                    config: {},
+                    enabled: true,
+                    updatedAt: "2024-11-26T10:30:00Z"
+                  },
+                  timestamp: "2024-11-26T10:30:00Z"
+                }}
+              />
+            </section>
 
           </div>
         </main>
@@ -177,31 +438,98 @@ function NavItem({ id, label, active, onClick }: any) {
   );
 }
 
-function EndpointSection({ id, title, endpoints }: any) {
+function ApiEndpoint({ method, path, description, requestBody, responseBody, queryParams, pathParams, errorCodes }: any) {
   return (
-    <section id={id} className="space-y-6">
-      <h2 className="text-3xl font-display font-bold text-white border-b border-white/10 pb-2">{title}</h2>
-      <div className="grid gap-6">
-        {endpoints.map((ep: any, i: number) => (
-          <div key={i} className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
-            <div className="p-4 flex items-center gap-4 border-b border-white/10 bg-white/5">
-              <Badge variant="outline" className={`
-                ${ep.method === 'GET' ? 'text-blue-400 border-blue-400/30 bg-blue-400/10' : ''}
-                ${ep.method === 'POST' ? 'text-green-400 border-green-400/30 bg-green-400/10' : ''}
-                ${ep.method === 'PUT' ? 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10' : ''}
-                ${ep.method === 'DELETE' ? 'text-red-400 border-red-400/30 bg-red-400/10' : ''}
-              `}>
-                {ep.method}
-              </Badge>
-              <code className="text-sm text-white font-mono">{ep.path}</code>
-            </div>
-            <div className="p-4">
-              <p className="text-muted-foreground text-sm">{ep.desc}</p>
+    <div className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+      <div className="p-4 flex items-center gap-4 border-b border-white/10 bg-white/5">
+        <Badge variant="outline" className={`
+          ${method === 'GET' ? 'text-blue-400 border-blue-400/30 bg-blue-400/10' : ''}
+          ${method === 'POST' ? 'text-green-400 border-green-400/30 bg-green-400/10' : ''}
+          ${method === 'PUT' ? 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10' : ''}
+          ${method === 'DELETE' ? 'text-red-400 border-red-400/30 bg-red-400/10' : ''}
+          font-mono font-bold
+        `}>
+          {method}
+        </Badge>
+        <code className="text-sm text-white font-mono">{path}</code>
+      </div>
+      <div className="p-6 space-y-6">
+        <p className="text-muted-foreground">{description}</p>
+        
+        {pathParams && (
+          <div>
+            <h4 className="text-sm font-bold text-white mb-3">Path Parameters</h4>
+            <div className="space-y-2">
+              {pathParams.map((param: any, i: number) => (
+                <div key={i} className="flex gap-3 text-sm">
+                  <code className="text-primary bg-primary/10 px-2 py-0.5 rounded">{param.name}</code>
+                  <span className="text-muted-foreground">{param.type}</span>
+                  <span className="text-muted-foreground">- {param.description}</span>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
+        )}
+
+        {queryParams && (
+          <div>
+            <h4 className="text-sm font-bold text-white mb-3">Query Parameters</h4>
+            <div className="space-y-2">
+              {queryParams.map((param: any, i: number) => (
+                <div key={i} className="flex gap-3 text-sm items-start">
+                  <code className="text-primary bg-primary/10 px-2 py-0.5 rounded">{param.name}</code>
+                  <span className="text-muted-foreground">{param.type}</span>
+                  {param.required && <Badge variant="outline" className="text-[10px] h-5 text-red-400 border-red-400/30">required</Badge>}
+                  <span className="text-muted-foreground flex-1">- {param.description}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {requestBody && (
+          <div>
+            <h4 className="text-sm font-bold text-white mb-3">Request Body</h4>
+            <CodeBlock language="json" code={JSON.stringify(requestBody, null, 2)} />
+          </div>
+        )}
+
+        <div>
+          <h4 className="text-sm font-bold text-white mb-3">Response (200 OK)</h4>
+          <CodeBlock language="json" code={JSON.stringify(responseBody, null, 2)} />
+        </div>
+
+        {errorCodes && errorCodes.length > 0 && (
+          <div>
+            <h4 className="text-sm font-bold text-white mb-3">Error Codes</h4>
+            <div className="space-y-2">
+              {errorCodes.map((error: any, i: number) => (
+                <div key={i} className="flex gap-3 text-sm items-center">
+                  <code className="text-red-400 bg-red-400/10 px-2 py-0.5 rounded font-mono">{error.code}</code>
+                  <span className="text-muted-foreground">{error.message}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    </section>
+    </div>
+  );
+}
+
+function ErrorCode({ code, desc, color }: any) {
+  const colorClass = {
+    green: 'text-green-400 border-green-400/30 bg-green-400/10',
+    yellow: 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10',
+    red: 'text-red-400 border-red-400/30 bg-red-400/10',
+    orange: 'text-orange-400 border-orange-400/30 bg-orange-400/10'
+  }[color];
+
+  return (
+    <div className={`border rounded-lg p-3 ${colorClass}`}>
+      <div className="font-mono font-bold mb-1">{code}</div>
+      <div className="text-sm opacity-90">{desc}</div>
+    </div>
   );
 }
 
@@ -216,7 +544,7 @@ function CodeBlock({ language, code }: any) {
 
   return (
     <div className="relative group rounded-xl overflow-hidden border border-white/10 bg-[#0d1117]">
-      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
         <Button variant="ghost" size="sm" onClick={copy} className="h-8 w-8 p-0 text-muted-foreground hover:text-white">
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
         </Button>
