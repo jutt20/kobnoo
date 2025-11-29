@@ -114,7 +114,7 @@ export function Admin() {
           {activeTab === 'users' && <UsersView />}
           {activeTab === 'api' && <ApiView />}
           {activeTab === 'subscriptions' && <SubscriptionsView />}
-          {activeTab === 'settings' && <SettingsView />}
+          {activeTab === 'settings' && <SettingsView adminData={adminData} onAdminUpdate={setAdminData} />}
           {activeTab === 'analytics' && <AnalyticsView />}
         </div>
       </main>
@@ -1750,6 +1750,258 @@ function SubscriptionsView() {
                 </div>
               </div>
             ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpdate: (data: any) => void }) {
+  const [profileData, setProfileData] = React.useState({
+    name: adminData?.name || '',
+    email: adminData?.email || ''
+  });
+  const [passwordData, setPasswordData] = React.useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  const [showCurrentPassword, setShowCurrentPassword] = React.useState(false);
+  const [showNewPassword, setShowNewPassword] = React.useState(false);
+  const [isSavingProfile, setIsSavingProfile] = React.useState(false);
+  const [isSavingPassword, setIsSavingPassword] = React.useState(false);
+  const [message, setMessage] = React.useState<{type: 'success' | 'error'; text: string} | null>(null);
+
+  React.useEffect(() => {
+    if (adminData) {
+      setProfileData({
+        name: adminData.name || '',
+        email: adminData.email || ''
+      });
+    }
+  }, [adminData]);
+
+  const saveProfile = async () => {
+    if (!adminData?.id) return;
+    setIsSavingProfile(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/v1/admin/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adminId: adminData.id,
+          name: profileData.name,
+          email: profileData.email
+        })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        const updatedAdmin = { ...adminData, ...data.data.admin };
+        localStorage.setItem('kobnoo_admin', JSON.stringify(updatedAdmin));
+        onAdminUpdate(updatedAdmin);
+        setMessage({ type: 'success', text: 'Profile updated successfully!' });
+      } else {
+        setMessage({ type: 'error', text: data.error?.message || 'Failed to update profile' });
+      }
+    } catch (error) {
+      setMessage({ type: 'error', text: 'Failed to update profile' });
+    }
+    setIsSavingProfile(false);
+  };
+
+  const changePassword = async () => {
+    if (!adminData?.id) return;
+    
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setMessage({ type: 'error', text: 'New passwords do not match' });
+      return;
+    }
+    
+    if (passwordData.newPassword.length < 6) {
+      setMessage({ type: 'error', text: 'Password must be at least 6 characters' });
+      return;
+    }
+    
+    setIsSavingPassword(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/v1/admin/password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adminId: adminData.id,
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        setMessage({ type: 'success', text: 'Password changed successfully!' });
+        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      } else {
+        setMessage({ type: 'error', text: data.error?.message || 'Failed to change password' });
+      }
+    } catch (error) {
+      setMessage({ type: 'error', text: 'Failed to change password' });
+    }
+    setIsSavingPassword(false);
+  };
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <h2 className="text-2xl font-bold text-white">Account Settings</h2>
+      
+      {message && (
+        <div className={`p-4 rounded-lg ${message.type === 'success' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+          {message.text}
+        </div>
+      )}
+
+      <Card className="glass-panel border-white/5 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <User className="w-5 h-5" />
+            Profile Information
+          </CardTitle>
+          <CardDescription>Update your account details</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Name</Label>
+            <Input
+              value={profileData.name}
+              onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+              placeholder="Your name"
+              className="bg-zinc-900/50 border-white/10"
+              data-testid="input-admin-name"
+            />
+          </div>
+          <div>
+            <Label>Email</Label>
+            <Input
+              type="email"
+              value={profileData.email}
+              onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+              placeholder="admin@example.com"
+              className="bg-zinc-900/50 border-white/10"
+              data-testid="input-admin-email"
+            />
+          </div>
+          <div>
+            <Label>Role</Label>
+            <Input
+              value={adminData?.role || 'admin'}
+              disabled
+              className="bg-zinc-900/50 border-white/10 opacity-50"
+            />
+            <p className="text-xs text-muted-foreground mt-1">Role cannot be changed</p>
+          </div>
+          <Button 
+            onClick={saveProfile} 
+            disabled={isSavingProfile}
+            className="w-full"
+            data-testid="button-save-profile"
+          >
+            {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Save Profile
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-panel border-white/5 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Lock className="w-5 h-5" />
+            Change Password
+          </CardTitle>
+          <CardDescription>Update your password for security</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label>Current Password</Label>
+            <div className="relative">
+              <Input
+                type={showCurrentPassword ? 'text' : 'password'}
+                value={passwordData.currentPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                placeholder="Enter current password"
+                className="bg-zinc-900/50 border-white/10 pr-10"
+                data-testid="input-current-password"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
+                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+              >
+                {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </Button>
+            </div>
+          </div>
+          <div>
+            <Label>New Password</Label>
+            <div className="relative">
+              <Input
+                type={showNewPassword ? 'text' : 'password'}
+                value={passwordData.newPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                placeholder="Enter new password (min 6 characters)"
+                className="bg-zinc-900/50 border-white/10 pr-10"
+                data-testid="input-new-password"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
+                onClick={() => setShowNewPassword(!showNewPassword)}
+              >
+                {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </Button>
+            </div>
+          </div>
+          <div>
+            <Label>Confirm New Password</Label>
+            <Input
+              type="password"
+              value={passwordData.confirmPassword}
+              onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+              placeholder="Confirm new password"
+              className="bg-zinc-900/50 border-white/10"
+              data-testid="input-confirm-password"
+            />
+          </div>
+          <Button 
+            onClick={changePassword} 
+            disabled={isSavingPassword || !passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+            variant="secondary"
+            className="w-full"
+            data-testid="button-change-password"
+          >
+            {isSavingPassword ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Change Password
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-panel border-white/5 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Shield className="w-5 h-5" />
+            Account Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Account ID</span>
+            <span className="text-white font-mono">{adminData?.id?.slice(0, 8)}...</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Account Type</span>
+            <Badge variant="outline" className="text-primary border-primary/30">{adminData?.role || 'Admin'}</Badge>
           </div>
         </CardContent>
       </Card>
