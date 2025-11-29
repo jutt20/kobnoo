@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff, Upload, X, Loader2, RefreshCw, ChevronRight, User, Trash2, Edit, Globe, Zap, Activity, CreditCard } from "lucide-react";
+import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff, Upload, X, Loader2, RefreshCw, ChevronRight, ChevronLeft, User, Trash2, Edit, Globe, Zap, Activity, CreditCard, Palette } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -1758,6 +1758,7 @@ function SubscriptionsView() {
 }
 
 function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpdate: (data: any) => void }) {
+  const [settingsTab, setSettingsTab] = React.useState<'account' | 'branding'>('account');
   const [profileData, setProfileData] = React.useState({
     name: adminData?.name || '',
     email: adminData?.email || ''
@@ -1857,6 +1858,25 @@ function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpd
       setMessage({ type: 'error', text: error?.message || 'Failed to change password. Please try again.' });
     }
   };
+
+  if (settingsTab === 'branding') {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Button 
+            variant="ghost" 
+            onClick={() => setSettingsTab('account')}
+            className="text-muted-foreground hover:text-white"
+            data-testid="button-back-to-account"
+          >
+            <ChevronLeft className="w-4 h-4 mr-1" />
+            Back to Account
+          </Button>
+        </div>
+        <BrandingSettingsView />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -2012,6 +2032,27 @@ function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpd
             <span className="text-muted-foreground">Account Type</span>
             <Badge variant="outline" className="text-primary border-primary/30">{adminData?.role || 'Admin'}</Badge>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-panel border-white/5 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Palette className="w-5 h-5" />
+            App Branding
+          </CardTitle>
+          <CardDescription>Customize your app's look and feel</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button 
+            onClick={() => setSettingsTab('branding')}
+            variant="outline"
+            className="w-full"
+            data-testid="button-open-branding"
+          >
+            <Palette className="w-4 h-4 mr-2" />
+            Manage App Branding
+          </Button>
         </CardContent>
       </Card>
     </div>
@@ -2576,7 +2617,7 @@ function LogoUploader({ currentLogo, onUploadSuccess, onDelete }: {
   );
 }
 
-function SettingsView() {
+function BrandingSettingsView() {
   const [branding, setBranding] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
