@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff, Upload, X, Loader2 } from "lucide-react";
+import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff, Upload, X, Loader2, RefreshCw, ChevronRight, User, Trash2, Edit, Globe, Zap, Activity, CreditCard } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -806,98 +807,617 @@ function IntegrationsView() {
 }
 
 function ServersView() {
+  const [servers, setServers] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [showAddModal, setShowAddModal] = React.useState(false);
+  const [editingServer, setEditingServer] = React.useState<any>(null);
+  const [searchTerm, setSearchTerm] = React.useState('');
+  
+  const [formData, setFormData] = React.useState({
+    id: '',
+    country: '',
+    city: '',
+    flag: '',
+    ipAddress: '',
+    capacity: 1000,
+    currentLoad: 0,
+    tier: 'free',
+    category: 'standard',
+    status: 'active',
+    ping: 50
+  });
+
+  const fetchServers = async () => {
+    try {
+      const res = await fetch('/api/v1/servers');
+      const data = await res.json();
+      if (data.status === 'success') {
+        setServers(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch servers:', error);
+    }
+    setLoading(false);
+  };
+
+  React.useEffect(() => {
+    fetchServers();
+  }, []);
+
+  const handleSubmit = async () => {
+    try {
+      const url = editingServer 
+        ? `/api/v1/admin/servers/${editingServer.id}`
+        : '/api/v1/admin/servers';
+      const method = editingServer ? 'PUT' : 'POST';
+      
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      
+      if (res.ok) {
+        fetchServers();
+        setShowAddModal(false);
+        setEditingServer(null);
+        resetForm();
+      }
+    } catch (error) {
+      console.error('Failed to save server:', error);
+    }
+  };
+
+  const deleteServer = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this server?')) return;
+    try {
+      const res = await fetch(`/api/v1/admin/servers/${id}`, { method: 'DELETE' });
+      if (res.ok) fetchServers();
+    } catch (error) {
+      console.error('Failed to delete server:', error);
+    }
+  };
+
+  const updateServerStatus = async (id: string, status: string) => {
+    try {
+      const res = await fetch(`/api/v1/admin/servers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) fetchServers();
+    } catch (error) {
+      console.error('Failed to update server:', error);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      id: '',
+      country: '',
+      city: '',
+      flag: '',
+      ipAddress: '',
+      capacity: 1000,
+      currentLoad: 0,
+      tier: 'free',
+      category: 'standard',
+      status: 'active',
+      ping: 50
+    });
+  };
+
+  const openEditModal = (server: any) => {
+    setFormData(server);
+    setEditingServer(server);
+    setShowAddModal(true);
+  };
+
+  const filteredServers = servers.filter(s => 
+    s.country.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    s.city.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-         <div className="flex gap-2">
-            <Input placeholder="Search servers..." className="w-64 bg-zinc-900/50 border-white/10" />
-            <Button variant="outline" className="border-white/10">Filter</Button>
-         </div>
-         <Button className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-2" /> Deploy Node</Button>
+        <div className="flex gap-2">
+          <Input 
+            placeholder="Search servers..." 
+            className="w-64 bg-zinc-900/50 border-white/10"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <Button variant="outline" className="border-white/10" onClick={fetchServers}>
+            <RefreshCw className="w-4 h-4" />
+          </Button>
+        </div>
+        <Button 
+          className="bg-primary text-primary-foreground"
+          onClick={() => { resetForm(); setEditingServer(null); setShowAddModal(true); }}
+        >
+          <Plus className="w-4 h-4 mr-2" /> Add Server
+        </Button>
       </div>
 
       <div className="glass-panel border-white/5 bg-card/50 rounded-xl overflow-hidden">
-         <table className="w-full text-left text-sm">
-         <thead className="bg-white/5 text-muted-foreground uppercase text-xs tracking-wider font-medium">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-white/5 text-muted-foreground uppercase text-xs tracking-wider font-medium">
             <tr>
-               <th className="p-4">Region</th>
-               <th className="p-4">IP Address</th>
-               <th className="p-4">Load</th>
-               <th className="p-4">Status</th>
-               <th className="p-4 text-right">Actions</th>
+              <th className="p-4">Region</th>
+              <th className="p-4">IP Address</th>
+              <th className="p-4">Load</th>
+              <th className="p-4">Tier</th>
+              <th className="p-4">Status</th>
+              <th className="p-4 text-right">Actions</th>
             </tr>
-         </thead>
-         <tbody className="divide-y divide-white/5">
-            {mockServers.map(server => (
-               <tr key={server.id} className="hover:bg-white/5 transition-colors">
-               <td className="p-4 flex items-center gap-2">
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {filteredServers.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  <Server className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p>No servers found</p>
+                </td>
+              </tr>
+            ) : filteredServers.map(server => (
+              <tr key={server.id} className="hover:bg-white/5 transition-colors">
+                <td className="p-4 flex items-center gap-2">
                   <span className="text-lg">{server.flag}</span>
                   <div>
-                     <div className="text-white font-medium">{server.city}, {server.country}</div>
-                     <div className="text-xs text-muted-foreground capitalize">{server.category}</div>
+                    <div className="text-white font-medium">{server.city}, {server.country}</div>
+                    <div className="text-xs text-muted-foreground capitalize">{server.category}</div>
                   </div>
-               </td>
-               <td className="p-4 font-mono text-muted-foreground">104.22.1{server.id}.{Math.floor(Math.random()*255)}</td>
-               <td className="p-4">
+                </td>
+                <td className="p-4 font-mono text-muted-foreground">{server.ipAddress}</td>
+                <td className="p-4">
                   <div className="flex items-center gap-2">
-                     <div className="w-24 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                     <div 
-                        className={`h-full ${server.load < 50 ? 'bg-green-500' : 'bg-yellow-500'}`} 
-                        style={{ width: `${server.load}%` }} 
-                     />
-                     </div>
-                     <span className="text-xs text-muted-foreground">{server.load}%</span>
+                    <div className="w-24 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full ${server.currentLoad < 50 ? 'bg-green-500' : server.currentLoad < 80 ? 'bg-yellow-500' : 'bg-red-500'}`} 
+                        style={{ width: `${server.currentLoad}%` }} 
+                      />
+                    </div>
+                    <span className="text-xs text-muted-foreground">{server.currentLoad}%</span>
                   </div>
-               </td>
-               <td className="p-4">
-                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-500 border border-green-500/20">
-                     Online
+                </td>
+                <td className="p-4">
+                  <Badge variant="outline" className={server.tier === 'premium' ? 'text-yellow-500 border-yellow-500/30' : 'text-zinc-400 border-zinc-700'}>
+                    {server.tier}
+                  </Badge>
+                </td>
+                <td className="p-4">
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                    server.status === 'active' 
+                      ? 'bg-green-500/10 text-green-500 border border-green-500/20'
+                      : server.status === 'maintenance'
+                      ? 'bg-yellow-500/10 text-yellow-500 border border-yellow-500/20'
+                      : 'bg-red-500/10 text-red-500 border border-red-500/20'
+                  }`}>
+                    {server.status}
                   </span>
-               </td>
-               <td className="p-4 text-right">
-                  <Button variant="ghost" size="sm">Manage</Button>
-               </td>
-               </tr>
+                </td>
+                <td className="p-4 text-right">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => openEditModal(server)}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    {server.status === 'active' ? (
+                      <Button variant="ghost" size="sm" onClick={() => updateServerStatus(server.id, 'maintenance')} className="text-yellow-500">
+                        Pause
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={() => updateServerStatus(server.id, 'active')} className="text-green-500">
+                        Activate
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={() => deleteServer(server.id)} className="text-red-500">
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
             ))}
-         </tbody>
-         </table>
+          </tbody>
+        </table>
       </div>
+
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-lg glass-panel border-white/10 bg-card">
+            <CardHeader>
+              <CardTitle className="text-white">{editingServer ? 'Edit Server' : 'Add New Server'}</CardTitle>
+              <CardDescription>Configure VPN server details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Server ID</Label>
+                  <Input 
+                    value={formData.id} 
+                    onChange={(e) => setFormData({...formData, id: e.target.value})}
+                    disabled={!!editingServer}
+                    placeholder="e.g., us-east-1"
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+                <div>
+                  <Label>Flag Emoji</Label>
+                  <Input 
+                    value={formData.flag} 
+                    onChange={(e) => setFormData({...formData, flag: e.target.value})}
+                    placeholder="🇺🇸"
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Country</Label>
+                  <Input 
+                    value={formData.country} 
+                    onChange={(e) => setFormData({...formData, country: e.target.value})}
+                    placeholder="United States"
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+                <div>
+                  <Label>City</Label>
+                  <Input 
+                    value={formData.city} 
+                    onChange={(e) => setFormData({...formData, city: e.target.value})}
+                    placeholder="New York"
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>IP Address</Label>
+                <Input 
+                  value={formData.ipAddress} 
+                  onChange={(e) => setFormData({...formData, ipAddress: e.target.value})}
+                  placeholder="104.22.11.1"
+                  className="bg-zinc-900/50 border-white/10"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label>Tier</Label>
+                  <select 
+                    value={formData.tier}
+                    onChange={(e) => setFormData({...formData, tier: e.target.value})}
+                    className="w-full h-10 px-3 rounded-md bg-zinc-900/50 border border-white/10 text-white"
+                  >
+                    <option value="free">Free</option>
+                    <option value="premium">Premium</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Category</Label>
+                  <select 
+                    value={formData.category}
+                    onChange={(e) => setFormData({...formData, category: e.target.value})}
+                    className="w-full h-10 px-3 rounded-md bg-zinc-900/50 border border-white/10 text-white"
+                  >
+                    <option value="standard">Standard</option>
+                    <option value="streaming">Streaming</option>
+                    <option value="gaming">Gaming</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Status</Label>
+                  <select 
+                    value={formData.status}
+                    onChange={(e) => setFormData({...formData, status: e.target.value})}
+                    className="w-full h-10 px-3 rounded-md bg-zinc-900/50 border border-white/10 text-white"
+                  >
+                    <option value="active">Active</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Capacity</Label>
+                  <Input 
+                    type="number"
+                    value={formData.capacity} 
+                    onChange={(e) => setFormData({...formData, capacity: parseInt(e.target.value)})}
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+                <div>
+                  <Label>Ping (ms)</Label>
+                  <Input 
+                    type="number"
+                    value={formData.ping} 
+                    onChange={(e) => setFormData({...formData, ping: parseInt(e.target.value)})}
+                    className="bg-zinc-900/50 border-white/10"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2 pt-4">
+                <Button variant="outline" className="flex-1" onClick={() => { setShowAddModal(false); setEditingServer(null); }}>
+                  Cancel
+                </Button>
+                <Button className="flex-1" onClick={handleSubmit}>
+                  {editingServer ? 'Update Server' : 'Add Server'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
 
 function UsersView() {
+  const [users, setUsers] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [selectedUser, setSelectedUser] = React.useState<any>(null);
+  const [userDetails, setUserDetails] = React.useState<any>(null);
+  const [detailsLoading, setDetailsLoading] = React.useState(false);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch('/api/v1/admin/users');
+      const data = await res.json();
+      if (data.status === 'success') {
+        setUsers(data.data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+    }
+    setLoading(false);
+  };
+
+  React.useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const viewUserDetails = async (userId: string) => {
+    setDetailsLoading(true);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${userId}`);
+      const data = await res.json();
+      if (data.status === 'success') {
+        setUserDetails(data.data);
+        setSelectedUser(userId);
+      }
+    } catch (error) {
+      console.error('Failed to fetch user details:', error);
+    }
+    setDetailsLoading(false);
+  };
+
+  const updateUserTier = async (userId: string, tier: string) => {
+    try {
+      const res = await fetch(`/api/v1/admin/users/${userId}/tier`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier })
+      });
+      if (res.ok) {
+        fetchUsers();
+        if (selectedUser === userId) viewUserDetails(userId);
+      }
+    } catch (error) {
+      console.error('Failed to update tier:', error);
+    }
+  };
+
+  const deleteUser = async (userId: string) => {
+    if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
+    try {
+      const res = await fetch(`/api/v1/admin/users/${userId}`, { method: 'DELETE' });
+      if (res.ok) {
+        fetchUsers();
+        if (selectedUser === userId) {
+          setSelectedUser(null);
+          setUserDetails(null);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+    }
+  };
+
+  const formatDate = (date: string) => {
+    if (!date) return 'Never';
+    return new Date(date).toLocaleDateString('en-US', { 
+      month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  };
+
+  const formatBytes = (bytes: number) => {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-       <div className="flex justify-between items-center">
-         <h3 className="text-lg font-bold text-white">Registered Users</h3>
-         <Button><Plus className="w-4 h-4 mr-2" /> Invite User</Button>
+      <div className="flex justify-between items-center">
+        <h3 className="text-lg font-bold text-white">Registered Users ({users.length})</h3>
+        <Button variant="outline" onClick={fetchUsers}><RefreshCw className="w-4 h-4 mr-2" /> Refresh</Button>
       </div>
-      <Card className="glass-panel border-white/5 bg-card/50">
-         <CardContent className="p-0">
-            <div className="divide-y divide-white/5">
-               {[1, 2, 3, 4, 5].map((u) => (
-                  <div key={u} className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-white font-bold">
-                           U{u}
-                        </div>
-                        <div>
-                           <div className="font-medium text-white">user{u}@example.com</div>
-                           <div className="text-xs text-muted-foreground">Last active: 2m ago</div>
-                        </div>
-                     </div>
-                     <div className="flex items-center gap-4">
-                        <Badge variant="outline" className={u % 2 === 0 ? "text-yellow-500 border-yellow-500/30" : "text-zinc-400 border-zinc-700"}>
-                           {u % 2 === 0 ? 'Premium' : 'Free Tier'}
-                        </Badge>
-                        <Button variant="ghost" size="sm">Edit</Button>
-                     </div>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <Card className="glass-panel border-white/5 bg-card/50">
+            <CardContent className="p-0">
+              <div className="divide-y divide-white/5 max-h-[600px] overflow-y-auto">
+                {users.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    <Users className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No users registered yet</p>
                   </div>
-               ))}
-            </div>
-         </CardContent>
-      </Card>
+                ) : users.map((user) => (
+                  <div 
+                    key={user.id} 
+                    className={`p-4 flex items-center justify-between hover:bg-white/5 transition-colors cursor-pointer ${selectedUser === user.id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
+                    onClick={() => viewUserDetails(user.id)}
+                    data-testid={`user-row-${user.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary/30 to-secondary/30 flex items-center justify-center text-white font-bold">
+                        {user.email?.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-medium text-white">{user.email}</div>
+                        <div className="text-xs text-muted-foreground">
+                          Joined: {formatDate(user.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <Badge 
+                        variant="outline" 
+                        className={user.tier === 'premium' ? "text-yellow-500 border-yellow-500/30 bg-yellow-500/10" : "text-zinc-400 border-zinc-700"}
+                      >
+                        {user.tier === 'premium' ? 'Premium' : 'Free'}
+                      </Badge>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div>
+          {detailsLoading ? (
+            <Card className="glass-panel border-white/5 bg-card/50">
+              <CardContent className="flex items-center justify-center h-64">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </CardContent>
+            </Card>
+          ) : userDetails ? (
+            <Card className="glass-panel border-white/5 bg-card/50">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <User className="w-5 h-5" />
+                  User Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label className="text-muted-foreground text-xs">Email</Label>
+                  <p className="text-white font-medium">{userDetails.user.email}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Account Tier</Label>
+                  <div className="flex gap-2 mt-1">
+                    <Button 
+                      size="sm" 
+                      variant={userDetails.user.tier === 'free' ? 'default' : 'outline'}
+                      onClick={() => updateUserTier(userDetails.user.id, 'free')}
+                    >
+                      Free
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant={userDetails.user.tier === 'premium' ? 'default' : 'outline'}
+                      onClick={() => updateUserTier(userDetails.user.id, 'premium')}
+                    >
+                      Premium
+                    </Button>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Member Since</Label>
+                  <p className="text-white">{formatDate(userDetails.user.createdAt)}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Last Login</Label>
+                  <p className="text-white">{formatDate(userDetails.user.lastLogin)}</p>
+                </div>
+                
+                <Separator className="bg-white/10" />
+                
+                <div>
+                  <Label className="text-muted-foreground text-xs">Subscription</Label>
+                  {userDetails.subscription ? (
+                    <div className="mt-1 p-3 bg-zinc-900/50 rounded-lg border border-white/5">
+                      <div className="flex justify-between">
+                        <span className="text-white capitalize">{userDetails.subscription.plan.replace('_', ' ')}</span>
+                        <Badge variant={userDetails.subscription.status === 'active' ? 'default' : 'secondary'}>
+                          {userDetails.subscription.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Expires: {formatDate(userDetails.subscription.expiresAt)}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">No active subscription</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label className="text-muted-foreground text-xs">Total Bandwidth Used</Label>
+                  <div className="flex gap-4 mt-1">
+                    <span className="text-green-400">↓ {formatBytes(userDetails.totalBandwidth.received)}</span>
+                    <span className="text-blue-400">↑ {formatBytes(userDetails.totalBandwidth.sent)}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-muted-foreground text-xs">VPN Sessions ({userDetails.sessions.length})</Label>
+                  <div className="mt-1 max-h-32 overflow-y-auto space-y-1">
+                    {userDetails.sessions.slice(0, 5).map((session: any) => (
+                      <div key={session.id} className="text-xs p-2 bg-zinc-900/50 rounded border border-white/5">
+                        <span className="text-white">Server {session.serverId}</span>
+                        <span className="text-muted-foreground ml-2">{formatDate(session.startTime)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <Separator className="bg-white/10" />
+
+                <Button 
+                  variant="destructive" 
+                  className="w-full"
+                  onClick={() => deleteUser(userDetails.user.id)}
+                  data-testid="btn-delete-user"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete User
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="glass-panel border-white/5 bg-card/50">
+              <CardContent className="flex flex-col items-center justify-center h-64 text-muted-foreground">
+                <User className="w-12 h-12 mb-2 opacity-50" />
+                <p>Select a user to view details</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -952,36 +1472,169 @@ function ApiView() {
 }
 
 function SubscriptionsView() {
-   return (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-         {[
-            { name: 'Free Tier', price: '$0', users: '8,400', color: 'zinc' },
-            { name: 'Premium Monthly', price: '$9.99', users: '2,100', color: 'primary' },
-            { name: 'Premium Yearly', price: '$89.99', users: '1,950', color: 'secondary' },
-         ].map((plan, i) => (
-            <Card key={i} className={`glass-panel border-white/5 bg-card/50 ${i===1 ? 'border-primary/50 ring-1 ring-primary/20' : ''}`}>
-               <CardHeader>
-                  <CardTitle className="text-white">{plan.name}</CardTitle>
-                  <CardDescription>{plan.users} active subscribers</CardDescription>
-               </CardHeader>
-               <CardContent>
-                  <div className="text-3xl font-bold text-white mb-6">{plan.price}<span className="text-sm font-normal text-muted-foreground">/mo</span></div>
-                  <div className="space-y-2">
-                     <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Ads Enabled</span>
-                        <Switch defaultChecked={i === 0} />
-                     </div>
-                     <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Speed Cap</span>
-                        <span className="text-white">{i === 0 ? '10 Mbps' : 'Unlimited'}</span>
-                     </div>
-                  </div>
-                  <Button className="w-full mt-6" variant="outline">Edit Plan</Button>
-               </CardContent>
-            </Card>
-         ))}
+  const [subscriptions, setSubscriptions] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [stats, setStats] = React.useState<{plan: string; count: number; revenue: number}[]>([]);
+
+  const fetchSubscriptions = async () => {
+    setLoading(true);
+    try {
+      const [subsRes, statsRes] = await Promise.all([
+        fetch('/api/v1/admin/subscriptions'),
+        fetch('/api/v1/admin/analytics/subscriptions')
+      ]);
+      const [subsData, statsData] = await Promise.all([subsRes.json(), statsRes.json()]);
+      if (subsData.status === 'success') setSubscriptions(subsData.data);
+      if (statsData.status === 'success') setStats(statsData.data);
+    } catch (error) {
+      console.error('Failed to fetch subscriptions:', error);
+    }
+    setLoading(false);
+  };
+
+  React.useEffect(() => {
+    fetchSubscriptions();
+  }, []);
+
+  const updateSubscription = async (id: string, status: string) => {
+    try {
+      const res = await fetch(`/api/v1/admin/subscriptions/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) fetchSubscriptions();
+    } catch (error) {
+      console.error('Failed to update subscription:', error);
+    }
+  };
+
+  const formatDate = (date: string) => {
+    if (!date) return 'N/A';
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const planPrices: Record<string, string> = {
+    'free': '$0',
+    'premium_monthly': '$9.99',
+    'premium_yearly': '$89.99'
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
-   )
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h3 className="text-lg font-bold text-white">Subscription Management</h3>
+        <Button variant="outline" onClick={fetchSubscriptions}>
+          <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[
+          { name: 'Free Tier', plan: 'free', price: '$0', icon: Users },
+          { name: 'Premium Monthly', plan: 'premium_monthly', price: '$9.99', icon: CreditCard },
+          { name: 'Premium Yearly', plan: 'premium_yearly', price: '$89.99', icon: DollarSign },
+        ].map((tier, i) => {
+          const tierStats = stats.find(s => s.plan === tier.plan);
+          return (
+            <Card key={i} className={`glass-panel border-white/5 bg-card/50 ${i === 1 ? 'border-primary/50 ring-1 ring-primary/20' : ''}`}>
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <tier.icon className="w-5 h-5 text-primary" />
+                  <CardTitle className="text-white">{tier.name}</CardTitle>
+                </div>
+                <CardDescription>{tierStats?.count || 0} subscribers</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-white mb-2">
+                  {tier.price}<span className="text-sm font-normal text-muted-foreground">/mo</span>
+                </div>
+                {tierStats && tierStats.revenue > 0 && (
+                  <p className="text-sm text-green-400">
+                    ${tierStats.revenue.toFixed(2)} MRR
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card className="glass-panel border-white/5 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-white">Active Subscriptions</CardTitle>
+          <CardDescription>Manage user subscriptions and billing</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="divide-y divide-white/5 max-h-[400px] overflow-y-auto">
+            {subscriptions.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">
+                <CreditCard className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                <p>No subscriptions yet</p>
+              </div>
+            ) : subscriptions.map((sub) => (
+              <div key={sub.id} className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary/30 to-secondary/30 flex items-center justify-center text-white">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-white">{sub.userEmail}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {sub.plan.replace('_', ' ')} - Started {formatDate(sub.startDate)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="text-right">
+                    <Badge 
+                      variant={sub.status === 'active' ? 'default' : sub.status === 'cancelled' ? 'destructive' : 'secondary'}
+                      className={sub.status === 'active' ? 'bg-green-500/20 text-green-400 border-green-500/30' : ''}
+                    >
+                      {sub.status}
+                    </Badge>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Expires: {formatDate(sub.expiresAt)}
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    {sub.status === 'active' && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => updateSubscription(sub.id, 'cancelled')}
+                        className="text-red-400 hover:text-red-300"
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                    {sub.status === 'cancelled' && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => updateSubscription(sub.id, 'active')}
+                        className="text-green-400 hover:text-green-300"
+                      >
+                        Reactivate
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 function AnalyticsView() {
