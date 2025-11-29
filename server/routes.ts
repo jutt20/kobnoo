@@ -423,6 +423,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get branding settings (public - for landing page)
+  app.get("/api/v1/settings/branding", async (req, res) => {
+    try {
+      let branding = await storage.getBranding();
+      
+      if (!branding) {
+        branding = await storage.upsertBranding({
+          appName: "Kòbnoo",
+          tagline: "Secure Your Digital Life",
+          heroTitle: "Ultimate Privacy Protection",
+          heroSubtitle: "Experience lightning-fast, military-grade encryption that keeps your data safe from prying eyes.",
+          heroBadge: "Trusted by 2M+ Users",
+          heroCtaPrimary: "Get Protected Now",
+          heroCtaSecondary: "View Plans",
+          features: [
+            { title: "Military-Grade Encryption", description: "AES-256 encryption protects all your data in transit", icon: "Shield" },
+            { title: "Lightning Fast", description: "Optimized servers ensure minimal speed impact", icon: "Zap" },
+            { title: "No-Log Policy", description: "We never track, store, or share your activity", icon: "Eye" },
+            { title: "Kill Switch", description: "Automatic protection if connection drops", icon: "Lock" },
+            { title: "Global Coverage", description: "100+ servers in 50+ countries worldwide", icon: "Globe" },
+            { title: "24/7 Support", description: "Expert help available around the clock", icon: "Headphones" }
+          ],
+          stats: [
+            { value: "2M+", label: "Active Users" },
+            { value: "100+", label: "Server Locations" },
+            { value: "99.9%", label: "Uptime" },
+            { value: "24/7", label: "Support" }
+          ],
+          pricingPlans: [
+            { name: "Free", price: "$0", period: "/month", features: ["5GB/month bandwidth", "3 server locations", "Basic encryption", "Email support"], popular: false },
+            { name: "Pro", price: "$9.99", period: "/month", features: ["Unlimited bandwidth", "All server locations", "Military-grade encryption", "Priority support", "5 devices"], popular: true },
+            { name: "Enterprise", price: "$29.99", period: "/month", features: ["Unlimited everything", "Dedicated servers", "Custom configurations", "24/7 phone support", "Unlimited devices"], popular: false }
+          ],
+          testimonials: [
+            { name: "Alex Chen", role: "Software Developer", content: "Finally, a VPN that doesn't slow me down. Kòbnoo is incredibly fast and reliable.", rating: 5 },
+            { name: "Sarah Miller", role: "Digital Nomad", content: "I travel constantly and Kòbnoo keeps me connected securely everywhere I go.", rating: 5 },
+            { name: "James Wilson", role: "Business Owner", content: "Our entire team uses Kòbnoo. The enterprise features are exactly what we needed.", rating: 5 }
+          ],
+          footerText: "Secure browsing for everyone."
+        });
+      }
+      
+      res.json({ 
+        status: "success", 
+        data: branding,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch branding settings" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Update branding settings (admin only)
+  app.put("/api/v1/admin/branding", async (req, res) => {
+    try {
+      const branding = req.body;
+      const result = await storage.upsertBranding(branding);
+      
+      res.json({ 
+        status: "success", 
+        data: result,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid branding data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Send push notification via Firebase FCM
   app.post("/api/v1/admin/push-notification", async (req, res) => {
     try {
