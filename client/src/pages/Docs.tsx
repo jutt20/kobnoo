@@ -842,13 +842,14 @@ function ApiEndpoint({ method, path, description, requestBody, responseBody, que
   );
 }
 
-function ErrorCode({ code, desc, color }: any) {
-  const colorClass = {
+function ErrorCode({ code, desc, color }: { code: string; desc: string; color: 'green' | 'yellow' | 'red' | 'orange' }) {
+  const colorMap: Record<string, string> = {
     green: 'text-green-400 border-green-400/30 bg-green-400/10',
     yellow: 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10',
     red: 'text-red-400 border-red-400/30 bg-red-400/10',
     orange: 'text-orange-400 border-orange-400/30 bg-orange-400/10'
-  }[color];
+  };
+  const colorClass = colorMap[color] || colorMap.green;
 
   return (
     <div className={`border rounded-lg p-3 ${colorClass}`}>
