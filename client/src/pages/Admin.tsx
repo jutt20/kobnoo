@@ -266,19 +266,77 @@ function AdminLogin({ onLogin }: { onLogin: (admin: AdminData) => void }) {
 /* --- VIEW COMPONENTS --- */
 
 function DashboardView() {
+  const [overview, setOverview] = React.useState<any>(null);
+  const [serverUsage, setServerUsage] = React.useState<any[]>([]);
+  const [recentActivity, setRecentActivity] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const [overviewRes, serverRes, activityRes] = await Promise.all([
+          fetch('/api/v1/admin/analytics/overview'),
+          fetch('/api/v1/admin/analytics/server-usage'),
+          fetch('/api/v1/admin/analytics/activity?limit=5')
+        ]);
+        
+        const [overviewData, serverData, activityData] = await Promise.all([
+          overviewRes.json(),
+          serverRes.json(),
+          activityRes.json()
+        ]);
+        
+        if (overviewData.status === 'success') setOverview(overviewData.data);
+        if (serverData.status === 'success') setServerUsage(serverData.data);
+        if (activityData.status === 'success') setRecentActivity(activityData.data);
+      } catch (error) {
+        console.error('Failed to fetch dashboard data:', error);
+      }
+      setLoading(false);
+    };
+    fetchDashboardData();
+  }, []);
+
+  const formatBytes = (bytes: number) => {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const formatDate = (date: string) => {
+    if (!date) return 'N/A';
+    return new Date(date).toLocaleString('en-US', { 
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const stats = overview ? [
+    { name: 'Total Users', value: overview.totalUsers.toLocaleString(), icon: Users, change: `+${overview.newUsersToday} today` },
+    { name: 'Active Sessions', value: overview.activeSessions.toLocaleString(), icon: Activity, change: 'Active now' },
+    { name: 'Total Servers', value: overview.totalServers.toLocaleString(), icon: Server, change: `${overview.onlineServers} online` },
+    { name: 'Bandwidth Used', value: formatBytes(overview.totalBandwidth), icon: Zap, change: 'All time' },
+  ] : [];
+
   return (
     <div className="space-y-8">
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {adminStats.map((stat, idx) => (
+        {stats.map((stat, idx) => (
           <Card key={idx} className="glass-panel border-white/5 bg-card/50">
             <CardContent className="p-6 flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground mb-1">{stat.name}</p>
                 <h3 className="text-2xl font-display font-bold text-white">{stat.value}</h3>
-                <span className={`text-xs ${stat.change.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>
-                  {stat.change} from last month
-                </span>
+                <span className="text-xs text-green-400">{stat.change}</span>
               </div>
               <div className="p-3 bg-primary/10 rounded-xl text-primary">
                 <stat.icon className="w-6 h-6" />
@@ -288,64 +346,61 @@ function DashboardView() {
         ))}
       </div>
 
-      {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="col-span-2 glass-panel border-white/5 bg-card/50">
           <CardHeader>
-            <CardTitle className="text-white">Network Traffic Overview</CardTitle>
+            <CardTitle className="text-white">Server Load Distribution</CardTitle>
+            <CardDescription>Current load across VPN servers</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trafficData}>
-                  <defs>
-                    <linearGradient id="colorBandwidth" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(180, 100%, 50%)" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="hsl(180, 100%, 50%)" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="time" stroke="#666" fontSize={12} />
-                  <YAxis stroke="#666" fontSize={12} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#111', border: '1px solid #333' }}
-                    itemStyle={{ color: '#fff' }}
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="bandwidth" 
-                    stroke="hsl(180, 100%, 50%)" 
-                    fillOpacity={1} 
-                    fill="url(#colorBandwidth)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+            <div className="space-y-4 max-h-[300px] overflow-y-auto">
+              {serverUsage.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">No server data available</p>
+              ) : serverUsage.map((server) => (
+                <div key={server.serverId} className="flex items-center gap-4">
+                  <span className="text-lg">{server.flag}</span>
+                  <div className="flex-1">
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-white">{server.city}, {server.country}</span>
+                      <span className="text-muted-foreground">{server.sessionCount} sessions</span>
+                    </div>
+                    <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full ${server.currentLoad < 50 ? 'bg-green-500' : server.currentLoad < 80 ? 'bg-yellow-500' : 'bg-red-500'}`} 
+                        style={{ width: `${server.currentLoad}%` }} 
+                      />
+                    </div>
+                  </div>
+                  <span className="text-sm text-muted-foreground w-12 text-right">{server.currentLoad}%</span>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
 
         <Card className="glass-panel border-white/5 bg-card/50">
           <CardHeader>
-            <CardTitle className="text-white">Server Distribution</CardTitle>
+            <CardTitle className="text-white">Recent Activity</CardTitle>
+            <CardDescription>Latest user actions</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-6">
-              {[
-                { region: 'North America', val: 75, color: 'bg-blue-500' },
-                { region: 'Europe', val: 60, color: 'bg-purple-500' },
-                { region: 'Asia Pacific', val: 45, color: 'bg-cyan-500' },
-                { region: 'South America', val: 20, color: 'bg-orange-500' },
-              ].map((item) => (
-                <div key={item.region}>
-                  <div className="flex justify-between text-sm mb-2">
-                    <span className="text-muted-foreground">{item.region}</span>
-                    <span className="text-white font-mono">{item.val}%</span>
-                  </div>
-                  <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
-                    <div 
-                      className={`h-full ${item.color}`} 
-                      style={{ width: `${item.val}%` }} 
-                    />
+            <div className="space-y-4">
+              {recentActivity.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">No recent activity</p>
+              ) : recentActivity.map((activity, idx) => (
+                <div key={idx} className="flex items-start gap-3 pb-3 border-b border-white/5 last:border-0">
+                  <div className={`w-2 h-2 mt-2 rounded-full ${
+                    activity.type === 'registration' ? 'bg-green-500' :
+                    activity.type === 'login' ? 'bg-blue-500' :
+                    activity.type === 'session_start' ? 'bg-cyan-500' :
+                    activity.type === 'subscription' ? 'bg-yellow-500' : 'bg-gray-500'
+                  }`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white truncate">{activity.userEmail || 'Unknown user'}</p>
+                    <p className="text-xs text-muted-foreground capitalize">
+                      {activity.type.replace('_', ' ')} - {activity.details}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{formatDate(activity.timestamp)}</p>
                   </div>
                 </div>
               ))}
@@ -394,8 +449,64 @@ function IntegrationsView() {
     body: '',
     topic: 'all'
   });
+  const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [saveMessage, setSaveMessage] = React.useState('');
+
+  React.useEffect(() => {
+    const loadSettings = async () => {
+      try {
+        const res = await fetch('/api/v1/admin/settings');
+        const data = await res.json();
+        if (data.status === 'success' && data.data) {
+          const settings = data.data;
+          if (settings.stripe) {
+            setStripeConfig({
+              publishableKey: settings.stripe.publishableKey || '',
+              secretKey: settings.stripe.secretKey || '',
+              webhookSecret: settings.stripe.webhookSecret || '',
+              enabled: settings.stripe.enabled !== false
+            });
+          }
+          if (settings.admob) {
+            setAdmobConfig({
+              appIdAndroid: settings.admob.appIdAndroid || '',
+              appIdIos: settings.admob.appIdIos || '',
+              bannerUnitId: settings.admob.bannerUnitId || '',
+              interstitialUnitId: settings.admob.interstitialUnitId || '',
+              rewardedUnitId: settings.admob.rewardedUnitId || '',
+              enabled: settings.admob.enabled !== false
+            });
+          }
+          if (settings.firebase) {
+            setFirebaseConfig({
+              apiKey: settings.firebase.apiKey || '',
+              authDomain: settings.firebase.authDomain || '',
+              projectId: settings.firebase.projectId || '',
+              storageBucket: settings.firebase.storageBucket || '',
+              messagingSenderId: settings.firebase.messagingSenderId || '',
+              appId: settings.firebase.appId || '',
+              measurementId: settings.firebase.measurementId || '',
+              serverKey: settings.firebase.serverKey || '',
+              enabled: settings.firebase.enabled !== false
+            });
+          }
+          if (settings.revenuecat) {
+            setRevenuecatConfig({
+              apiKeyAndroid: settings.revenuecat.apiKeyAndroid || '',
+              apiKeyIos: settings.revenuecat.apiKeyIos || '',
+              sharedSecret: settings.revenuecat.sharedSecret || '',
+              enabled: settings.revenuecat.enabled !== false
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load settings:', error);
+      }
+      setLoading(false);
+    };
+    loadSettings();
+  }, []);
 
   const saveConfig = async (category: string, config: any, enabled: boolean) => {
     setIsSaving(true);
@@ -404,12 +515,14 @@ function IntegrationsView() {
       const response = await fetch('/api/v1/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, config, enabled })
+        body: JSON.stringify({ category, config: { ...config, enabled } })
       });
       const result = await response.json();
       if (result.status === 'success') {
         setSaveMessage(`${category} settings saved successfully!`);
         setTimeout(() => setSaveMessage(''), 3000);
+      } else {
+        setSaveMessage(result.error?.message || 'Failed to save settings');
       }
     } catch (error) {
       setSaveMessage('Failed to save settings');
@@ -440,6 +553,14 @@ function IntegrationsView() {
       setSaveMessage('Failed to send push notification');
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
