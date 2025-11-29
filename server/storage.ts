@@ -59,8 +59,11 @@ export interface IStorage {
 
   // Admin Users
   getAdminUserByEmail(email: string): Promise<AdminUser | undefined>;
+  getAdminUserById(adminId: string): Promise<AdminUser | undefined>;
   createAdminUser(admin: InsertAdminUser): Promise<AdminUser>;
   updateAdminLastLogin(adminId: string): Promise<void>;
+  updateAdminProfile(adminId: string, data: { name?: string; email?: string }): Promise<AdminUser | undefined>;
+  updateAdminPassword(adminId: string, newPasswordHash: string): Promise<void>;
 
   // App Branding
   getBranding(): Promise<AppBranding | undefined>;
@@ -378,6 +381,26 @@ export class DbStorage implements IStorage {
 
   async updateAdminLastLogin(adminId: string): Promise<void> {
     await db.update(adminUsers).set({ lastLogin: new Date() }).where(eq(adminUsers.id, adminId));
+  }
+
+  async getAdminUserById(adminId: string): Promise<AdminUser | undefined> {
+    const result = await db.select().from(adminUsers).where(eq(adminUsers.id, adminId)).limit(1);
+    return result[0];
+  }
+
+  async updateAdminProfile(adminId: string, data: { name?: string; email?: string }): Promise<AdminUser | undefined> {
+    const updateData: any = {};
+    if (data.name) updateData.name = data.name;
+    if (data.email) updateData.email = data.email;
+    
+    if (Object.keys(updateData).length === 0) return this.getAdminUserById(adminId);
+    
+    const result = await db.update(adminUsers).set(updateData).where(eq(adminUsers.id, adminId)).returning();
+    return result[0];
+  }
+
+  async updateAdminPassword(adminId: string, newPasswordHash: string): Promise<void> {
+    await db.update(adminUsers).set({ passwordHash: newPasswordHash }).where(eq(adminUsers.id, adminId));
   }
 
   // App Branding

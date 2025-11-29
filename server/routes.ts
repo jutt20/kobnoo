@@ -360,6 +360,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin profile update
+  app.put("/api/v1/admin/profile", async (req, res) => {
+    try {
+      const { adminId, name, email } = z.object({
+        adminId: z.string(),
+        name: z.string().optional(),
+        email: z.string().email().optional()
+      }).parse(req.body);
+      
+      // Check if email is already taken by another admin
+      if (email) {
+        const existingAdmin = await storage.getAdminUserByEmail(email);
+        if (existingAdmin && existingAdmin.id !== adminId) {
+          return res.status(400).json({
+            status: "error",
+            error: { code: "EMAIL_EXISTS", message: "Email is already in use by another admin" },
+            timestamp: new Date().toISOString()
+          });
+        }
+      }
+      
+      const updatedAdmin = await storage.updateAdminProfile(adminId, { name, email });
+      
+      if (!updatedAdmin) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NOT_FOUND", message: "Admin user not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      res.json({ 
+        status: "success", 
+        data: { 
+          admin: {
+            id: updatedAdmin.id,
+            email: updatedAdmin.email,
+            name: updatedAdmin.name,
+            role: updatedAdmin.role
+          }
+        },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid profile data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Admin password change
+  app.put("/api/v1/admin/password", async (req, res) => {
+    try {
+      const { adminId, currentPassword, newPassword } = z.object({
+        adminId: z.string(),
+        currentPassword: z.string(),
+        newPassword: z.string().min(6, "Password must be at least 6 characters")
+      }).parse(req.body);
+      
+      // Get admin and verify current password
+      const admin = await storage.getAdminUserById(adminId);
+      if (!admin) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NOT_FOUND", message: "Admin user not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      const validPassword = await bcrypt.compare(currentPassword, admin.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({
+          status: "error",
+          error: { code: "INVALID_PASSWORD", message: "Current password is incorrect" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      // Hash and save new password
+      const newPasswordHash = await bcrypt.hash(newPassword, 10);
+      await storage.updateAdminPassword(adminId, newPasswordHash);
+      
+      res.json({ 
+        status: "success", 
+        data: { message: "Password updated successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error: any) {
+      if (error.issues) {
+        return res.status(400).json({ 
+          status: "error", 
+          error: { code: "VALIDATION_ERROR", message: error.issues[0]?.message || "Invalid password data" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid password data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Update FCM token - App calls this to register device for push notifications
   app.post("/api/v1/user/fcm-token", async (req, res) => {
     try {
