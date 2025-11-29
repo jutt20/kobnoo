@@ -5,7 +5,8 @@ import {
   sessions, type Session, type InsertSession,
   subscriptions, type Subscription, type InsertSubscription,
   adminSettings, type AdminSettings, type InsertAdminSettings,
-  notifications, type Notification, type InsertNotification
+  notifications, type Notification, type InsertNotification,
+  adminUsers, type AdminUser, type InsertAdminUser
 } from "@shared/schema";
 import { eq, desc, or, isNull } from "drizzle-orm";
 
@@ -47,6 +48,11 @@ export interface IStorage {
   getUserNotifications(userId: string): Promise<Notification[]>;
   markNotificationRead(notificationId: string): Promise<void>;
   markAllNotificationsRead(userId: string): Promise<void>;
+
+  // Admin Users
+  getAdminUserByEmail(email: string): Promise<AdminUser | undefined>;
+  createAdminUser(admin: InsertAdminUser): Promise<AdminUser>;
+  updateAdminLastLogin(adminId: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -263,6 +269,21 @@ export class DbStorage implements IStorage {
     await db.update(notifications)
       .set({ isRead: true })
       .where(or(eq(notifications.userId, userId), isNull(notifications.userId)));
+  }
+
+  // Admin Users
+  async getAdminUserByEmail(email: string): Promise<AdminUser | undefined> {
+    const result = await db.select().from(adminUsers).where(eq(adminUsers.email, email)).limit(1);
+    return result[0];
+  }
+
+  async createAdminUser(admin: InsertAdminUser): Promise<AdminUser> {
+    const result = await db.insert(adminUsers).values(admin).returning();
+    return result[0];
+  }
+
+  async updateAdminLastLogin(adminId: string): Promise<void> {
+    await db.update(adminUsers).set({ lastLogin: new Date() }).where(eq(adminUsers.id, adminId));
   }
 }
 

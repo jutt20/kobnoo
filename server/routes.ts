@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { insertUserSchema, insertServerSchema, insertSessionSchema, insertSubscriptionSchema, insertAdminSettingsSchema } from "@shared/schema";
+import { insertUserSchema, insertServerSchema, insertSessionSchema, insertSubscriptionSchema, insertAdminSettingsSchema, insertAdminUserSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
@@ -68,6 +68,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         status: "success", 
         data: { user: { id: user.id, email: user.email, tier: user.tier } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Internal server error" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Admin login
+  app.post("/api/v1/admin/login", async (req, res) => {
+    try {
+      const { email, password } = z.object({
+        email: z.string().email(),
+        password: z.string()
+      }).parse(req.body);
+      
+      const admin = await storage.getAdminUserByEmail(email);
+      if (!admin) {
+        return res.status(401).json({ 
+          status: "error", 
+          error: { code: "AUTH_002", message: "Invalid admin credentials" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const validPassword = await bcrypt.compare(password, admin.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({ 
+          status: "error", 
+          error: { code: "AUTH_002", message: "Invalid admin credentials" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      await storage.updateAdminLastLogin(admin.id);
+      
+      res.json({ 
+        status: "success", 
+        data: { 
+          admin: { 
+            id: admin.id, 
+            email: admin.email, 
+            name: admin.name,
+            role: admin.role 
+          } 
+        },
         timestamp: new Date().toISOString()
       });
     } catch (error) {
@@ -494,6 +543,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     for (const server of initialServers) {
       await storage.createServer(server);
     }
+  }
+
+  // Seed default admin user if none exists
+  const existingAdmin = await storage.getAdminUserByEmail('admin@kobnoo.com');
+  if (!existingAdmin) {
+    const hashedPassword = await bcrypt.hash('Admin@123', 10);
+    await storage.createAdminUser({
+      email: 'admin@kobnoo.com',
+      passwordHash: hashedPassword,
+      name: 'Super Admin',
+      role: 'super_admin'
+    });
+    console.log('Default admin created: admin@kobnoo.com / Admin@123');
   }
 
   const httpServer = createServer(app);
