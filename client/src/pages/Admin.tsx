@@ -114,10 +114,10 @@ export function Admin() {
           {activeTab === 'users' && <UsersView />}
           {activeTab === 'api' && <ApiView />}
           {activeTab === 'subscriptions' && <SubscriptionsView />}
-          {/* Placeholders for others */}
-          {['analytics', 'settings'].includes(activeTab) && (
+          {activeTab === 'settings' && <SettingsView />}
+          {activeTab === 'analytics' && (
              <div className="flex items-center justify-center h-96 text-muted-foreground">
-                Module under development
+                Analytics module under development
              </div>
           )}
         </div>
@@ -986,4 +986,490 @@ function SubscriptionsView() {
          ))}
       </div>
    )
+}
+
+function SettingsView() {
+  const [branding, setBranding] = React.useState<any>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [activeSection, setActiveSection] = React.useState('branding');
+  const [message, setMessage] = React.useState({ type: '', text: '' });
+
+  React.useEffect(() => {
+    fetch('/api/v1/settings/branding')
+      .then(res => res.json())
+      .then(result => {
+        if (result.status === 'success') {
+          setBranding(result.data);
+        }
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const saveBranding = async () => {
+    setSaving(true);
+    setMessage({ type: '', text: '' });
+    try {
+      const res = await fetch('/api/v1/admin/branding', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(branding)
+      });
+      const result = await res.json();
+      if (result.status === 'success') {
+        setMessage({ type: 'success', text: 'Branding settings saved successfully!' });
+        setBranding(result.data);
+      } else {
+        setMessage({ type: 'error', text: 'Failed to save settings' });
+      }
+    } catch {
+      setMessage({ type: 'error', text: 'Connection error' });
+    }
+    setSaving(false);
+  };
+
+  const updateField = (field: string, value: any) => {
+    setBranding((prev: any) => ({ ...prev, [field]: value }));
+  };
+
+  const updateFeature = (index: number, field: string, value: string) => {
+    const features = [...(branding?.features || [])];
+    features[index] = { ...features[index], [field]: value };
+    updateField('features', features);
+  };
+
+  const addFeature = () => {
+    const features = [...(branding?.features || []), { title: '', description: '', icon: 'Shield' }];
+    updateField('features', features);
+  };
+
+  const removeFeature = (index: number) => {
+    const features = [...(branding?.features || [])];
+    features.splice(index, 1);
+    updateField('features', features);
+  };
+
+  const updateStat = (index: number, field: string, value: string) => {
+    const stats = [...(branding?.stats || [])];
+    stats[index] = { ...stats[index], [field]: value };
+    updateField('stats', stats);
+  };
+
+  const addStat = () => {
+    const stats = [...(branding?.stats || []), { value: '', label: '' }];
+    updateField('stats', stats);
+  };
+
+  const removeStat = (index: number) => {
+    const stats = [...(branding?.stats || [])];
+    stats.splice(index, 1);
+    updateField('stats', stats);
+  };
+
+  const updatePlan = (index: number, field: string, value: any) => {
+    const plans = [...(branding?.pricingPlans || [])];
+    plans[index] = { ...plans[index], [field]: value };
+    updateField('pricingPlans', plans);
+  };
+
+  const addPlan = () => {
+    const plans = [...(branding?.pricingPlans || []), { name: 'New Plan', price: '$0', period: '/month', features: [], popular: false }];
+    updateField('pricingPlans', plans);
+  };
+
+  const removePlan = (index: number) => {
+    const plans = [...(branding?.pricingPlans || [])];
+    plans.splice(index, 1);
+    updateField('pricingPlans', plans);
+  };
+
+  const updateTestimonial = (index: number, field: string, value: any) => {
+    const testimonials = [...(branding?.testimonials || [])];
+    testimonials[index] = { ...testimonials[index], [field]: value };
+    updateField('testimonials', testimonials);
+  };
+
+  const addTestimonial = () => {
+    const testimonials = [...(branding?.testimonials || []), { name: '', role: '', content: '', rating: 5 }];
+    updateField('testimonials', testimonials);
+  };
+
+  const removeTestimonial = (index: number) => {
+    const testimonials = [...(branding?.testimonials || [])];
+    testimonials.splice(index, 1);
+    updateField('testimonials', testimonials);
+  };
+
+  if (loading) {
+    return <div className="flex items-center justify-center h-96"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
+
+  const sections = [
+    { id: 'branding', label: 'App Branding' },
+    { id: 'hero', label: 'Hero Section' },
+    { id: 'features', label: 'Features' },
+    { id: 'stats', label: 'Statistics' },
+    { id: 'pricing', label: 'Pricing Plans' },
+    { id: 'testimonials', label: 'Testimonials' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {message.text && (
+        <div className={`p-4 rounded-lg border ${message.type === 'success' ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
+          {message.text}
+        </div>
+      )}
+
+      <div className="flex gap-2 flex-wrap">
+        {sections.map(s => (
+          <Button
+            key={s.id}
+            variant={activeSection === s.id ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setActiveSection(s.id)}
+            data-testid={`tab-${s.id}`}
+          >
+            {s.label}
+          </Button>
+        ))}
+      </div>
+
+      {activeSection === 'branding' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">App Branding</CardTitle>
+            <CardDescription>Customize your app name, logo, and tagline</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-white">App Name</Label>
+                <Input
+                  value={branding?.appName || ''}
+                  onChange={e => updateField('appName', e.target.value)}
+                  className="bg-zinc-900/50 border-white/10"
+                  data-testid="input-app-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-white">Logo URL</Label>
+                <Input
+                  value={branding?.logoUrl || ''}
+                  onChange={e => updateField('logoUrl', e.target.value)}
+                  placeholder="https://example.com/logo.png"
+                  className="bg-zinc-900/50 border-white/10"
+                  data-testid="input-logo-url"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-white">Tagline</Label>
+              <Input
+                value={branding?.tagline || ''}
+                onChange={e => updateField('tagline', e.target.value)}
+                className="bg-zinc-900/50 border-white/10"
+                data-testid="input-tagline"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-white">Footer Text</Label>
+              <Input
+                value={branding?.footerText || ''}
+                onChange={e => updateField('footerText', e.target.value)}
+                className="bg-zinc-900/50 border-white/10"
+                data-testid="input-footer-text"
+              />
+            </div>
+            {branding?.logoUrl && (
+              <div className="mt-4 p-4 bg-zinc-900/50 rounded-lg border border-white/10">
+                <Label className="text-white mb-2 block">Logo Preview</Label>
+                <img src={branding.logoUrl} alt="Logo preview" className="h-16 object-contain" />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === 'hero' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Hero Section</CardTitle>
+            <CardDescription>Customize the landing page hero content</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-white">Hero Badge</Label>
+              <Input
+                value={branding?.heroBadge || ''}
+                onChange={e => updateField('heroBadge', e.target.value)}
+                className="bg-zinc-900/50 border-white/10"
+                data-testid="input-hero-badge"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-white">Hero Title</Label>
+              <Input
+                value={branding?.heroTitle || ''}
+                onChange={e => updateField('heroTitle', e.target.value)}
+                className="bg-zinc-900/50 border-white/10"
+                data-testid="input-hero-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-white">Hero Subtitle</Label>
+              <textarea
+                value={branding?.heroSubtitle || ''}
+                onChange={e => updateField('heroSubtitle', e.target.value)}
+                className="w-full min-h-[80px] p-3 rounded-md bg-zinc-900/50 border border-white/10 text-white resize-none"
+                data-testid="input-hero-subtitle"
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-white">Primary CTA Button</Label>
+                <Input
+                  value={branding?.heroCtaPrimary || ''}
+                  onChange={e => updateField('heroCtaPrimary', e.target.value)}
+                  className="bg-zinc-900/50 border-white/10"
+                  data-testid="input-cta-primary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-white">Secondary CTA Button</Label>
+                <Input
+                  value={branding?.heroCtaSecondary || ''}
+                  onChange={e => updateField('heroCtaSecondary', e.target.value)}
+                  className="bg-zinc-900/50 border-white/10"
+                  data-testid="input-cta-secondary"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === 'features' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-white">Features</CardTitle>
+              <CardDescription>Manage the features displayed on the landing page</CardDescription>
+            </div>
+            <Button onClick={addFeature} size="sm" data-testid="button-add-feature">
+              <Plus className="w-4 h-4 mr-2" /> Add Feature
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {(branding?.features || []).map((feature: any, index: number) => (
+              <div key={index} className="p-4 bg-zinc-900/50 rounded-lg border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Feature {index + 1}</span>
+                  <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-300" onClick={() => removeFeature(index)}>
+                    Remove
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <Input
+                    placeholder="Title"
+                    value={feature.title}
+                    onChange={e => updateFeature(index, 'title', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-feature-title-${index}`}
+                  />
+                  <Input
+                    placeholder="Icon (e.g., Shield, Zap, Globe)"
+                    value={feature.icon}
+                    onChange={e => updateFeature(index, 'icon', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-feature-icon-${index}`}
+                  />
+                  <Input
+                    placeholder="Description"
+                    value={feature.description}
+                    onChange={e => updateFeature(index, 'description', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-feature-desc-${index}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === 'stats' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-white">Statistics</CardTitle>
+              <CardDescription>Manage the statistics displayed on the landing page</CardDescription>
+            </div>
+            <Button onClick={addStat} size="sm" data-testid="button-add-stat">
+              <Plus className="w-4 h-4 mr-2" /> Add Stat
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {(branding?.stats || []).map((stat: any, index: number) => (
+              <div key={index} className="p-4 bg-zinc-900/50 rounded-lg border border-white/10">
+                <div className="flex items-center gap-4">
+                  <Input
+                    placeholder="Value (e.g., 2M+)"
+                    value={stat.value}
+                    onChange={e => updateStat(index, 'value', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10 flex-1"
+                    data-testid={`input-stat-value-${index}`}
+                  />
+                  <Input
+                    placeholder="Label"
+                    value={stat.label}
+                    onChange={e => updateStat(index, 'label', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10 flex-1"
+                    data-testid={`input-stat-label-${index}`}
+                  />
+                  <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-300" onClick={() => removeStat(index)}>
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === 'pricing' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-white">Pricing Plans</CardTitle>
+              <CardDescription>Manage the pricing plans shown on the landing page</CardDescription>
+            </div>
+            <Button onClick={addPlan} size="sm" data-testid="button-add-plan">
+              <Plus className="w-4 h-4 mr-2" /> Add Plan
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {(branding?.pricingPlans || []).map((plan: any, index: number) => (
+              <div key={index} className="p-4 bg-zinc-900/50 rounded-lg border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Plan {index + 1}</span>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-sm text-muted-foreground">Popular</Label>
+                    <Switch checked={plan.popular} onCheckedChange={v => updatePlan(index, 'popular', v)} />
+                    <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-300" onClick={() => removePlan(index)}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <Input
+                    placeholder="Plan Name"
+                    value={plan.name}
+                    onChange={e => updatePlan(index, 'name', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-plan-name-${index}`}
+                  />
+                  <Input
+                    placeholder="Price (e.g., $9.99)"
+                    value={plan.price}
+                    onChange={e => updatePlan(index, 'price', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-plan-price-${index}`}
+                  />
+                  <Input
+                    placeholder="Period (e.g., /month)"
+                    value={plan.period}
+                    onChange={e => updatePlan(index, 'period', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-plan-period-${index}`}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm text-muted-foreground">Features (comma separated)</Label>
+                  <Input
+                    placeholder="Feature 1, Feature 2, Feature 3"
+                    value={(plan.features || []).join(', ')}
+                    onChange={e => updatePlan(index, 'features', e.target.value.split(',').map((f: string) => f.trim()))}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-plan-features-${index}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === 'testimonials' && (
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-white">Testimonials</CardTitle>
+              <CardDescription>Manage customer testimonials</CardDescription>
+            </div>
+            <Button onClick={addTestimonial} size="sm" data-testid="button-add-testimonial">
+              <Plus className="w-4 h-4 mr-2" /> Add Testimonial
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {(branding?.testimonials || []).map((testimonial: any, index: number) => (
+              <div key={index} className="p-4 bg-zinc-900/50 rounded-lg border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Testimonial {index + 1}</span>
+                  <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-300" onClick={() => removeTestimonial(index)}>
+                    Remove
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <Input
+                    placeholder="Name"
+                    value={testimonial.name}
+                    onChange={e => updateTestimonial(index, 'name', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-testimonial-name-${index}`}
+                  />
+                  <Input
+                    placeholder="Role/Title"
+                    value={testimonial.role}
+                    onChange={e => updateTestimonial(index, 'role', e.target.value)}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-testimonial-role-${index}`}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Rating (1-5)"
+                    value={testimonial.rating}
+                    onChange={e => updateTestimonial(index, 'rating', parseInt(e.target.value))}
+                    min={1}
+                    max={5}
+                    className="bg-zinc-800/50 border-white/10"
+                    data-testid={`input-testimonial-rating-${index}`}
+                  />
+                </div>
+                <textarea
+                  placeholder="Testimonial content"
+                  value={testimonial.content}
+                  onChange={e => updateTestimonial(index, 'content', e.target.value)}
+                  className="w-full min-h-[60px] p-3 rounded-md bg-zinc-800/50 border border-white/10 text-white resize-none"
+                  data-testid={`input-testimonial-content-${index}`}
+                />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex justify-end">
+        <Button
+          onClick={saveBranding}
+          disabled={saving}
+          className="bg-gradient-to-r from-primary to-secondary"
+          data-testid="button-save-branding"
+        >
+          {saving ? 'Saving...' : 'Save All Changes'}
+        </Button>
+      </div>
+    </div>
+  );
 }
