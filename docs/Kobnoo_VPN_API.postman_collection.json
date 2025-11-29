@@ -1,0 +1,671 @@
+{
+  "info": {
+    "_postman_id": "kobnoo-vpn-api-v1",
+    "name": "Kòbnoo VPN API",
+    "description": "Complete API collection for Kòbnoo VPN mobile app and admin panel integration",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "session_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"passwordHash\": \"SecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Create a new user account"
+          },
+          "response": []
+        },
+        {
+          "name": "User Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"passwordHash\": \"SecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Authenticate an existing user"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@kobnoo.com\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/login",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "login"]
+            },
+            "description": "Authenticate an admin user. Default: admin@kobnoo.com / Admin@123"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Servers",
+      "item": [
+        {
+          "name": "Get All Servers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/servers",
+              "host": ["{{base_url}}"],
+              "path": ["servers"]
+            },
+            "description": "Retrieve list of all VPN servers"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Recommended Server",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/servers/recommended?tier=free",
+              "host": ["{{base_url}}"],
+              "path": ["servers", "recommended"],
+              "query": [
+                {
+                  "key": "tier",
+                  "value": "free",
+                  "description": "User tier: free or premium"
+                }
+              ]
+            },
+            "description": "Get the best server based on user tier and load"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Server Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/servers/1/status",
+              "host": ["{{base_url}}"],
+              "path": ["servers", "1", "status"]
+            },
+            "description": "Get real-time status of a specific server"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Connection",
+      "item": [
+        {
+          "name": "Start VPN Connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"serverId\": \"1\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/connection/start",
+              "host": ["{{base_url}}"],
+              "path": ["connection", "start"]
+            },
+            "description": "Initiate a VPN connection session"
+          },
+          "response": []
+        },
+        {
+          "name": "Stop VPN Connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{session_id}}\",\n  \"bytesReceived\": 1024000,\n  \"bytesSent\": 512000\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/connection/stop",
+              "host": ["{{base_url}}"],
+              "path": ["connection", "stop"]
+            },
+            "description": "End an active VPN connection and record bandwidth usage"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Connection Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/connection/status?userId={{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["connection", "status"],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}"
+                }
+              ]
+            },
+            "description": "Check if user has an active VPN connection"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "item": [
+        {
+          "name": "Get User Subscription",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/user/subscription?userId={{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["user", "subscription"],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}"
+                }
+              ]
+            },
+            "description": "Get the user's current subscription status"
+          },
+          "response": []
+        },
+        {
+          "name": "Update FCM Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"fcmToken\": \"firebase-cloud-messaging-token-here\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/fcm-token",
+              "host": ["{{base_url}}"],
+              "path": ["user", "fcm-token"]
+            },
+            "description": "Register device for push notifications"
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/user/notifications?userId={{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["user", "notifications"],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}"
+                }
+              ]
+            },
+            "description": "Retrieve user's notifications"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"notificationId\": \"notification-uuid\",\n  \"markAll\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/notifications/read",
+              "host": ["{{base_url}}"],
+              "path": ["user", "notifications", "read"]
+            },
+            "description": "Mark notification(s) as read"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"markAll\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/notifications/read",
+              "host": ["{{base_url}}"],
+              "path": ["user", "notifications", "read"]
+            },
+            "description": "Mark all user notifications as read"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Settings (Public)",
+      "item": [
+        {
+          "name": "Get Client Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/client",
+              "host": ["{{base_url}}"],
+              "path": ["settings", "client"]
+            },
+            "description": "Retrieve app configuration settings (public keys only for AdMob, RevenueCat)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Branding Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/settings/branding",
+              "host": ["{{base_url}}"],
+              "path": ["settings", "branding"]
+            },
+            "description": "Retrieve app branding and landing page content"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Settings",
+      "item": [
+        {
+          "name": "Get Admin Settings by Category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/settings/firebase",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "settings", "firebase"]
+            },
+            "description": "Get admin settings. Categories: firebase, stripe, admob, revenuecat"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Admin Settings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"firebase\",\n  \"config\": {\n    \"serverKey\": \"your-firebase-server-key\",\n    \"projectId\": \"your-project-id\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/settings",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "settings"]
+            },
+            "description": "Update admin configuration settings"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Branding",
+      "item": [
+        {
+          "name": "Update Branding",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appName\": \"Kòbnoo VPN\",\n  \"heroTitle\": \"Ultimate Privacy Protection\",\n  \"heroSubtitle\": \"Experience lightning-fast, military-grade encryption\",\n  \"heroBadge\": \"Trusted by 2M+ Users\",\n  \"heroCtaPrimary\": \"Get Protected Now\",\n  \"heroCtaSecondary\": \"View Plans\",\n  \"features\": [\n    {\n      \"title\": \"Military-Grade Encryption\",\n      \"description\": \"AES-256 encryption protects all your data\",\n      \"icon\": \"Shield\"\n    }\n  ],\n  \"stats\": [\n    { \"value\": \"2M+\", \"label\": \"Active Users\" }\n  ],\n  \"footerText\": \"Secure browsing for everyone.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/branding",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "branding"]
+            },
+            "description": "Update app branding and landing page content"
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Logo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "logo",
+                  "type": "file",
+                  "src": "",
+                  "description": "Logo image file (JPEG, PNG, GIF, WebP, SVG). Max 5MB"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/upload-logo",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "upload-logo"]
+            },
+            "description": "Upload app logo image"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Logo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/logo",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "logo"]
+            },
+            "description": "Remove the current logo"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Notifications",
+      "item": [
+        {
+          "name": "Send Push Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"New Feature Available!\",\n  \"body\": \"Check out our latest VPN improvements\",\n  \"topic\": \"all\",\n  \"type\": \"general\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/push-notification",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "push-notification"]
+            },
+            "description": "Send push notification to all users via Firebase FCM"
+          },
+          "response": []
+        },
+        {
+          "name": "Send Push to Specific User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Welcome!\",\n  \"body\": \"Thanks for joining Kòbnoo VPN\",\n  \"userId\": \"{{user_id}}\",\n  \"type\": \"welcome\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/push-notification",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "push-notification"]
+            },
+            "description": "Send push notification to a specific user"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Users with FCM Tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/users-with-fcm",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "users-with-fcm"]
+            },
+            "description": "Get list of users registered for push notifications"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Analytics",
+      "item": [
+        {
+          "name": "Get Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/overview",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "overview"]
+            },
+            "description": "Get high-level metrics summary including users, sessions, servers, and bandwidth"
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Growth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/user-growth?days=30",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "user-growth"],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30",
+                  "description": "Number of days to retrieve (default: 30)"
+                }
+              ]
+            },
+            "description": "Get user registration trends over time"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Session Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/sessions?days=30",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "sessions"],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30",
+                  "description": "Number of days to retrieve (default: 30)"
+                }
+              ]
+            },
+            "description": "Get VPN session statistics over time"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Server Usage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/server-usage",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "server-usage"]
+            },
+            "description": "Get current server load and usage statistics"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Subscription Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/subscriptions",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "subscriptions"]
+            },
+            "description": "Get subscription breakdown by plan with revenue"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Geographic Distribution",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/geographic",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "geographic"]
+            },
+            "description": "Get user distribution by country"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Recent Activity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/analytics/activity?limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "analytics", "activity"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Maximum events to retrieve (default: 20)"
+                }
+              ]
+            },
+            "description": "Get recent system events and user activity"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
