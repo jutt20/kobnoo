@@ -294,6 +294,15 @@ export class DbStorage implements IStorage {
   // App Branding
   async getBranding(): Promise<AppBranding | undefined> {
     const result = await db.select().from(appBranding).limit(1);
+    if (result[0]) {
+      return {
+        ...result[0],
+        features: result[0].features || [],
+        stats: result[0].stats || [],
+        pricingPlans: result[0].pricingPlans || [],
+        testimonials: result[0].testimonials || []
+      };
+    }
     return result[0];
   }
 
@@ -301,14 +310,35 @@ export class DbStorage implements IStorage {
     const existing = await this.getBranding();
     
     if (existing) {
+      const merged = {
+        ...existing,
+        ...branding,
+        features: branding.features !== undefined ? branding.features : existing.features,
+        stats: branding.stats !== undefined ? branding.stats : existing.stats,
+        pricingPlans: branding.pricingPlans !== undefined ? branding.pricingPlans : existing.pricingPlans,
+        testimonials: branding.testimonials !== undefined ? branding.testimonials : existing.testimonials,
+        updatedAt: new Date()
+      };
       const result = await db.update(appBranding)
-        .set({ ...branding, updatedAt: new Date() })
+        .set(merged)
         .where(eq(appBranding.id, existing.id))
         .returning();
-      return result[0];
+      return {
+        ...result[0],
+        features: result[0].features || [],
+        stats: result[0].stats || [],
+        pricingPlans: result[0].pricingPlans || [],
+        testimonials: result[0].testimonials || []
+      };
     } else {
       const result = await db.insert(appBranding).values(branding as InsertAppBranding).returning();
-      return result[0];
+      return {
+        ...result[0],
+        features: result[0].features || [],
+        stats: result[0].stats || [],
+        pricingPlans: result[0].pricingPlans || [],
+        testimonials: result[0].testimonials || []
+      };
     }
   }
 }
