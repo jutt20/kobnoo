@@ -274,7 +274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update FCM token
+  // Update FCM token - App calls this to register device for push notifications
   app.post("/api/v1/user/fcm-token", async (req, res) => {
     try {
       const { userId, fcmToken } = z.object({
@@ -287,6 +287,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         status: "success", 
         data: { message: "FCM token updated successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ 
+        status: "error", 
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Get user notifications
+  app.get("/api/v1/user/notifications", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({
+          status: "error",
+          error: { code: "VALIDATION_ERROR", message: "userId is required" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const notificationsList = await storage.getUserNotifications(userId);
+      
+      res.json({ 
+        status: "success", 
+        data: notificationsList,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({ 
+        status: "error", 
+        error: { code: "SERVER_ERROR", message: "Failed to fetch notifications" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Mark notification as read
+  app.post("/api/v1/user/notifications/read", async (req, res) => {
+    try {
+      const { notificationId, userId, markAll } = z.object({
+        notificationId: z.string().optional(),
+        userId: z.string(),
+        markAll: z.boolean().optional()
+      }).parse(req.body);
+
+      if (markAll) {
+        await storage.markAllNotificationsRead(userId);
+      } else if (notificationId) {
+        await storage.markNotificationRead(notificationId);
+      }
+      
+      res.json({ 
+        status: "success", 
+        data: { message: "Notification(s) marked as read" },
         timestamp: new Date().toISOString()
       });
     } catch (error) {
@@ -320,11 +377,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Send push notification via Firebase FCM
   app.post("/api/v1/admin/push-notification", async (req, res) => {
     try {
-      const { title, body, userId, topic } = z.object({
+      const { title, body, userId, topic, type } = z.object({
         title: z.string(),
         body: z.string(),
         userId: z.string().optional(),
-        topic: z.string().optional()
+        topic: z.string().optional(),
+        type: z.string().optional().default("general")
       }).parse(req.body);
 
       // Get Firebase settings
@@ -349,10 +407,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Store notification in database (userId is null for broadcast)
+      await storage.createNotification({
+        userId: userId || null,
+        title,
+        body,
+        type: type || "general",
+        data: { topic: topic || "all" }
+      });
+
       // Build FCM payload
       const fcmPayload: any = {
         notification: { title, body },
-        data: { title, body, timestamp: new Date().toISOString() }
+        data: { title, body, type, timestamp: new Date().toISOString() }
       };
 
       if (fcmToken) {
@@ -378,7 +445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         status: "success",
         data: { 
-          message: "Push notification sent",
+          message: "Push notification sent and stored",
           fcmResponse: fcmResult
         },
         timestamp: new Date().toISOString()

@@ -4,9 +4,10 @@ import {
   servers, type Server, type InsertServer,
   sessions, type Session, type InsertSession,
   subscriptions, type Subscription, type InsertSubscription,
-  adminSettings, type AdminSettings, type InsertAdminSettings
+  adminSettings, type AdminSettings, type InsertAdminSettings,
+  notifications, type Notification, type InsertNotification
 } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, or, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -40,6 +41,12 @@ export interface IStorage {
   upsertAdminSettings(settings: InsertAdminSettings): Promise<AdminSettings>;
   getAllClientSettings(): Promise<Record<string, any>>;
   getUsersWithFcmTokens(): Promise<{ id: string; email: string; fcmToken: string }[]>;
+
+  // Notifications
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  getUserNotifications(userId: string): Promise<Notification[]>;
+  markNotificationRead(notificationId: string): Promise<void>;
+  markAllNotificationsRead(userId: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -229,6 +236,33 @@ export class DbStorage implements IStorage {
     }).from(users);
     
     return result.filter(u => u.fcmToken !== null) as { id: string; email: string; fcmToken: string }[];
+  }
+
+  // Notifications
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const result = await db.insert(notifications).values(notification).returning();
+    return result[0];
+  }
+
+  async getUserNotifications(userId: string): Promise<Notification[]> {
+    // Get notifications for this user OR broadcast notifications (userId is null)
+    const result = await db.select()
+      .from(notifications)
+      .where(or(eq(notifications.userId, userId), isNull(notifications.userId)))
+      .orderBy(desc(notifications.createdAt));
+    return result;
+  }
+
+  async markNotificationRead(notificationId: string): Promise<void> {
+    await db.update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, notificationId));
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await db.update(notifications)
+      .set({ isRead: true })
+      .where(or(eq(notifications.userId, userId), isNull(notifications.userId)));
   }
 }
 

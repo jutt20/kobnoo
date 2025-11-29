@@ -94,3 +94,23 @@ export const insertAdminSettingsSchema = createInsertSchema(adminSettings).omit(
 });
 export type InsertAdminSettings = z.infer<typeof insertAdminSettingsSchema>;
 export type AdminSettings = typeof adminSettings.$inferSelect;
+
+// Notifications table for storing push notifications
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id), // null for broadcast notifications
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  type: text("type").notNull().default("general"), // general | promo | system | update
+  isRead: boolean("is_read").notNull().default(false),
+  data: jsonb("data"), // Additional data payload
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true,
+});
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
