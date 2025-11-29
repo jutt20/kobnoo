@@ -19,6 +19,9 @@ export interface IStorage {
   updateUserTier(userId: string, tier: string): Promise<void>;
   updateLastLogin(userId: string): Promise<void>;
   updateFcmToken(userId: string, fcmToken: string): Promise<void>;
+  getAllUsers(): Promise<User[]>;
+  getUserWithDetails(userId: string): Promise<{user: User; subscription: Subscription | null; sessions: Session[]; totalBandwidth: {received: number; sent: number}} | undefined>;
+  deleteUser(userId: string): Promise<void>;
 
   // Servers
   getAllServers(): Promise<Server[]>;
@@ -26,6 +29,8 @@ export interface IStorage {
   getRecommendedServer(tier: string): Promise<Server | undefined>;
   createServer(server: InsertServer): Promise<Server>;
   updateServerLoad(serverId: string, load: number): Promise<void>;
+  updateServer(serverId: string, data: Partial<InsertServer>): Promise<Server | undefined>;
+  deleteServer(serverId: string): Promise<void>;
 
   // Sessions
   createSession(session: InsertSession): Promise<Session>;
@@ -37,6 +42,8 @@ export interface IStorage {
   getUserSubscription(userId: string): Promise<Subscription | undefined>;
   createSubscription(subscription: InsertSubscription): Promise<Subscription>;
   cancelSubscription(userId: string): Promise<void>;
+  getAllSubscriptions(): Promise<(Subscription & {userEmail: string})[]>;
+  updateSubscription(subscriptionId: string, data: Partial<{status: string; plan: string; expiresAt: Date}>): Promise<Subscription | undefined>;
 
   // Admin Settings
   getAdminSettings(category: string): Promise<AdminSettings | undefined>;
@@ -107,6 +114,35 @@ export class DbStorage implements IStorage {
     await db.update(users).set({ fcmToken }).where(eq(users.id, userId));
   }
 
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async getUserWithDetails(userId: string) {
+    const user = await this.getUser(userId);
+    if (!user) return undefined;
+
+    const subscription = await this.getUserSubscription(userId);
+    const userSessions = await this.getUserSessions(userId);
+    
+    const totalReceived = userSessions.reduce((sum, s) => sum + (s.bytesReceived || 0), 0);
+    const totalSent = userSessions.reduce((sum, s) => sum + (s.bytesSent || 0), 0);
+
+    return {
+      user,
+      subscription: subscription || null,
+      sessions: userSessions,
+      totalBandwidth: { received: totalReceived, sent: totalSent }
+    };
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    await db.delete(notifications).where(eq(notifications.userId, userId));
+    await db.delete(sessions).where(eq(sessions.userId, userId));
+    await db.delete(subscriptions).where(eq(subscriptions.userId, userId));
+    await db.delete(users).where(eq(users.id, userId));
+  }
+
   // Servers
   async getAllServers(): Promise<Server[]> {
     return await db.select().from(servers);
@@ -138,6 +174,15 @@ export class DbStorage implements IStorage {
 
   async updateServerLoad(serverId: string, load: number): Promise<void> {
     await db.update(servers).set({ currentLoad: load }).where(eq(servers.id, serverId));
+  }
+
+  async updateServer(serverId: string, data: Partial<InsertServer>): Promise<Server | undefined> {
+    const result = await db.update(servers).set(data).where(eq(servers.id, serverId)).returning();
+    return result[0];
+  }
+
+  async deleteServer(serverId: string): Promise<void> {
+    await db.delete(servers).where(eq(servers.id, serverId));
   }
 
   // Sessions
@@ -188,6 +233,32 @@ export class DbStorage implements IStorage {
     await db.update(subscriptions)
       .set({ status: 'cancelled' })
       .where(eq(subscriptions.userId, userId));
+  }
+
+  async getAllSubscriptions(): Promise<(Subscription & {userEmail: string})[]> {
+    const result = await db.select({
+      id: subscriptions.id,
+      userId: subscriptions.userId,
+      plan: subscriptions.plan,
+      status: subscriptions.status,
+      startDate: subscriptions.startDate,
+      expiresAt: subscriptions.expiresAt,
+      stripeSubscriptionId: subscriptions.stripeSubscriptionId,
+      userEmail: users.email
+    })
+    .from(subscriptions)
+    .leftJoin(users, eq(subscriptions.userId, users.id))
+    .orderBy(desc(subscriptions.startDate));
+    
+    return result.map(r => ({
+      ...r,
+      userEmail: r.userEmail || 'Unknown'
+    }));
+  }
+
+  async updateSubscription(subscriptionId: string, data: Partial<{status: string; plan: string; expiresAt: Date}>): Promise<Subscription | undefined> {
+    const result = await db.update(subscriptions).set(data).where(eq(subscriptions.id, subscriptionId)).returning();
+    return result[0];
   }
 
   // Admin Settings

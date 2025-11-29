@@ -819,6 +819,197 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin User Management endpoints
+  app.get("/api/v1/admin/users", async (req, res) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      res.json({
+        status: "success",
+        data: allUsers,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch users" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/users/:id", async (req, res) => {
+    try {
+      const userDetails = await storage.getUserWithDetails(req.params.id);
+      if (!userDetails) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NOT_FOUND", message: "User not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      res.json({
+        status: "success",
+        data: userDetails,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch user details" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.put("/api/v1/admin/users/:id/tier", async (req, res) => {
+    try {
+      const { tier } = z.object({ tier: z.enum(['free', 'premium']) }).parse(req.body);
+      await storage.updateUserTier(req.params.id, tier);
+      res.json({
+        status: "success",
+        data: { message: "User tier updated" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid tier value" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.delete("/api/v1/admin/users/:id", async (req, res) => {
+    try {
+      await storage.deleteUser(req.params.id);
+      res.json({
+        status: "success",
+        data: { message: "User deleted" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to delete user" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Admin Subscription Management endpoints
+  app.get("/api/v1/admin/subscriptions", async (req, res) => {
+    try {
+      const allSubscriptions = await storage.getAllSubscriptions();
+      res.json({
+        status: "success",
+        data: allSubscriptions,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch subscriptions" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.put("/api/v1/admin/subscriptions/:id", async (req, res) => {
+    try {
+      const data = z.object({
+        status: z.enum(['active', 'cancelled', 'expired']).optional(),
+        plan: z.enum(['free', 'premium_monthly', 'premium_yearly']).optional(),
+        expiresAt: z.string().optional()
+      }).parse(req.body);
+
+      const updateData: any = {};
+      if (data.status) updateData.status = data.status;
+      if (data.plan) updateData.plan = data.plan;
+      if (data.expiresAt) updateData.expiresAt = new Date(data.expiresAt);
+
+      const updated = await storage.updateSubscription(req.params.id, updateData);
+      if (!updated) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NOT_FOUND", message: "Subscription not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      res.json({
+        status: "success",
+        data: updated,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid subscription data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Admin Server Management endpoints
+  app.post("/api/v1/admin/servers", async (req, res) => {
+    try {
+      const serverData = insertServerSchema.parse(req.body);
+      const server = await storage.createServer(serverData);
+      res.json({
+        status: "success",
+        data: server,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid server data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.put("/api/v1/admin/servers/:id", async (req, res) => {
+    try {
+      const updateData = req.body;
+      const server = await storage.updateServer(req.params.id, updateData);
+      if (!server) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NOT_FOUND", message: "Server not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+      res.json({
+        status: "success",
+        data: server,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid server data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.delete("/api/v1/admin/servers/:id", async (req, res) => {
+    try {
+      await storage.deleteServer(req.params.id);
+      res.json({
+        status: "success",
+        data: { message: "Server deleted" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to delete server" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Seed initial servers if none exist
   const existingServers = await storage.getAllServers();
   if (existingServers.length === 0) {
