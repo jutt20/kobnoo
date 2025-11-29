@@ -8,7 +8,6 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { adminStats, trafficData, mockServers } from "@/lib/mockData";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import kobnooLogo from "@assets/generated_images/abstract_shield_logo_for_vpn_app_kòbnoo.png";
 
