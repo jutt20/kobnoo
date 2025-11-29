@@ -1784,31 +1784,39 @@ function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpd
 
   const saveProfile = async () => {
     if (!adminData?.id) return;
+    
+    if (!profileData.email || !profileData.email.includes('@')) {
+      setMessage({ type: 'error', text: 'Please enter a valid email address' });
+      return;
+    }
+    
     setIsSavingProfile(true);
     setMessage(null);
     try {
+      const payload: any = { adminId: adminData.id };
+      if (profileData.name && profileData.name.trim()) payload.name = profileData.name.trim();
+      if (profileData.email && profileData.email.trim()) payload.email = profileData.email.trim();
+      
       const res = await fetch('/api/v1/admin/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          adminId: adminData.id,
-          name: profileData.name,
-          email: profileData.email
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
+      setIsSavingProfile(false);
       if (data.status === 'success') {
-        const updatedAdmin = { ...adminData, ...data.data.admin };
+        const updatedAdmin = { ...adminData, name: data.data.admin.name, email: data.data.admin.email };
         localStorage.setItem('kobnoo_admin', JSON.stringify(updatedAdmin));
         onAdminUpdate(updatedAdmin);
+        setProfileData({ name: data.data.admin.name || '', email: data.data.admin.email || '' });
         setMessage({ type: 'success', text: 'Profile updated successfully!' });
       } else {
         setMessage({ type: 'error', text: data.error?.message || 'Failed to update profile' });
       }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Failed to update profile' });
+    } catch (error: any) {
+      setIsSavingProfile(false);
+      setMessage({ type: 'error', text: error?.message || 'Failed to update profile. Please try again.' });
     }
-    setIsSavingProfile(false);
   };
 
   const changePassword = async () => {
@@ -1837,16 +1845,17 @@ function SettingsView({ adminData, onAdminUpdate }: { adminData: any; onAdminUpd
         })
       });
       const data = await res.json();
+      setIsSavingPassword(false);
       if (data.status === 'success') {
         setMessage({ type: 'success', text: 'Password changed successfully!' });
         setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       } else {
         setMessage({ type: 'error', text: data.error?.message || 'Failed to change password' });
       }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Failed to change password' });
+    } catch (error: any) {
+      setIsSavingPassword(false);
+      setMessage({ type: 'error', text: error?.message || 'Failed to change password. Please try again.' });
     }
-    setIsSavingPassword(false);
   };
 
   return (
