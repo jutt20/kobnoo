@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3 } from "lucide-react";
+import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -11,8 +11,41 @@ import { adminStats, trafficData, mockServers } from "@/lib/mockData";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import kobnooLogo from "@assets/generated_images/abstract_shield_logo_for_vpn_app_kòbnoo.png";
 
+interface AdminData {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+}
+
 export function Admin() {
+  const [isAuthenticated, setIsAuthenticated] = React.useState(false);
+  const [adminData, setAdminData] = React.useState<AdminData | null>(null);
   const [activeTab, setActiveTab] = React.useState('dashboard');
+
+  React.useEffect(() => {
+    const storedAdmin = localStorage.getItem('kobnoo_admin');
+    if (storedAdmin) {
+      setAdminData(JSON.parse(storedAdmin));
+      setIsAuthenticated(true);
+    }
+  }, []);
+
+  const handleLogin = (admin: AdminData) => {
+    localStorage.setItem('kobnoo_admin', JSON.stringify(admin));
+    setAdminData(admin);
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('kobnoo_admin');
+    setAdminData(null);
+    setIsAuthenticated(false);
+  };
+
+  if (!isAuthenticated) {
+    return <AdminLogin onLogin={handleLogin} />;
+  }
 
   return (
     <div className="min-h-screen bg-background flex text-foreground font-sans">
@@ -40,7 +73,12 @@ export function Admin() {
         </nav>
 
         <div className="p-4 border-t border-white/5">
-          <Button variant="ghost" className="w-full justify-start gap-3 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start gap-3 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+            onClick={handleLogout}
+            data-testid="button-logout"
+          >
             <LogOut className="w-4 h-4" />
             Logout Admin
           </Button>
@@ -61,8 +99,8 @@ export function Admin() {
             </Button>
             <div className="flex items-center gap-3 pl-4 border-l border-white/5">
                <div className="text-right hidden md:block">
-                  <div className="text-sm font-bold text-white">Admin User</div>
-                  <div className="text-xs text-muted-foreground">Super Admin</div>
+                  <div className="text-sm font-bold text-white" data-testid="text-admin-name">{adminData?.name || 'Admin User'}</div>
+                  <div className="text-xs text-muted-foreground capitalize">{adminData?.role?.replace('_', ' ') || 'Admin'}</div>
                </div>
                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary to-secondary ring-2 ring-white/10" />
             </div>
@@ -99,6 +137,133 @@ function NavButton({ id, icon: Icon, label, active, set }: any) {
         {label}
       </Button>
    );
+}
+
+function AdminLogin({ onLogin }: { onLogin: (admin: AdminData) => void }) {
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/v1/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        onLogin(result.data.admin);
+      } else {
+        setError(result.error?.message || 'Invalid credentials');
+      }
+    } catch (err) {
+      setError('Connection error. Please try again.');
+    }
+
+    setIsLoading(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/20 rounded-full blur-3xl" />
+      </div>
+
+      <Card className="w-full max-w-md glass-panel border-white/10 bg-card/80 backdrop-blur-xl relative z-10">
+        <CardHeader className="text-center space-y-4">
+          <div className="mx-auto w-16 h-16 bg-gradient-to-tr from-primary to-secondary rounded-2xl flex items-center justify-center">
+            <Lock className="w-8 h-8 text-white" />
+          </div>
+          <div>
+            <CardTitle className="text-2xl font-display text-white">Admin Login</CardTitle>
+            <CardDescription className="text-muted-foreground">
+              Enter your credentials to access the control panel
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
+                {error}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-white">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="admin@kobnoo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="bg-zinc-900/50 border-white/10 focus:border-primary"
+                required
+                data-testid="input-email"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password" className="text-white">Password</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="bg-zinc-900/50 border-white/10 focus:border-primary pr-10"
+                  required
+                  data-testid="input-password"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4 text-muted-foreground" /> : <Eye className="w-4 h-4 text-muted-foreground" />}
+                </Button>
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full bg-gradient-to-r from-primary to-secondary hover:opacity-90 text-white font-medium"
+              disabled={isLoading}
+              data-testid="button-login"
+            >
+              {isLoading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Signing in...
+                </span>
+              ) : (
+                'Sign In'
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-6 pt-6 border-t border-white/10 text-center">
+            <p className="text-xs text-muted-foreground">
+              Kòbnoo VPN Admin Panel v1.0
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 /* --- VIEW COMPONENTS --- */
