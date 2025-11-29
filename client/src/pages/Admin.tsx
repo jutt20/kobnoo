@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff } from "lucide-react";
+import { LayoutDashboard, Server, Users, Puzzle, Bell, Settings, LogOut, Shield, Plus, Key, DollarSign, BarChart3, Lock, Eye, EyeOff, Upload, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -988,6 +988,125 @@ function SubscriptionsView() {
    )
 }
 
+function LogoUploader({ currentLogo, onUploadSuccess, onDelete }: { 
+  currentLogo: string | null; 
+  onUploadSuccess: (url: string) => void;
+  onDelete: () => void;
+}) {
+  const [uploading, setUploading] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('File size must be less than 5MB');
+      return;
+    }
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+    if (!allowedTypes.includes(file.type)) {
+      setError('Only JPEG, PNG, GIF, WebP, and SVG files are allowed');
+      return;
+    }
+
+    setUploading(true);
+    setError('');
+
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    try {
+      const res = await fetch('/api/v1/admin/upload-logo', {
+        method: 'POST',
+        body: formData
+      });
+      const result = await res.json();
+      if (result.status === 'success') {
+        onUploadSuccess(result.data.logoUrl);
+      } else {
+        setError(result.error?.message || 'Upload failed');
+      }
+    } catch {
+      setError('Failed to upload file');
+    }
+    setUploading(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await fetch('/api/v1/admin/logo', { method: 'DELETE' });
+      onDelete();
+    } catch {
+      setError('Failed to delete logo');
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml"
+        onChange={handleFileSelect}
+        className="hidden"
+        data-testid="input-logo-file"
+      />
+      
+      {currentLogo ? (
+        <div className="flex items-center gap-4 p-3 bg-zinc-900/50 rounded-lg border border-white/10">
+          <img src={currentLogo} alt="Current logo" className="h-12 w-12 object-contain rounded" />
+          <div className="flex-1 text-sm text-white truncate">{currentLogo.split('/').pop()}</div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              data-testid="button-change-logo"
+            >
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Change'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={handleDelete}
+              data-testid="button-delete-logo"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onClick={() => !uploading && fileInputRef.current?.click()}
+          className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-white/20 rounded-lg cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-colors"
+          data-testid="dropzone-logo"
+        >
+          {uploading ? (
+            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          ) : (
+            <>
+              <Upload className="w-8 h-8 text-muted-foreground mb-2" />
+              <span className="text-sm text-muted-foreground">Click to upload logo</span>
+              <span className="text-xs text-muted-foreground mt-1">JPEG, PNG, GIF, WebP, SVG (max 5MB)</span>
+            </>
+          )}
+        </div>
+      )}
+      
+      {error && <p className="text-sm text-red-400">{error}</p>}
+    </div>
+  );
+}
+
 function SettingsView() {
   const [branding, setBranding] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
@@ -1154,13 +1273,11 @@ function SettingsView() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-white">Logo URL</Label>
-                <Input
-                  value={branding?.logoUrl || ''}
-                  onChange={e => updateField('logoUrl', e.target.value)}
-                  placeholder="https://example.com/logo.png"
-                  className="bg-zinc-900/50 border-white/10"
-                  data-testid="input-logo-url"
+                <Label className="text-white">App Logo</Label>
+                <LogoUploader 
+                  currentLogo={branding?.logoUrl || null}
+                  onUploadSuccess={(url) => updateField('logoUrl', url)}
+                  onDelete={() => updateField('logoUrl', null)}
                 />
               </div>
             </div>
@@ -1182,12 +1299,6 @@ function SettingsView() {
                 data-testid="input-footer-text"
               />
             </div>
-            {branding?.logoUrl && (
-              <div className="mt-4 p-4 bg-zinc-900/50 rounded-lg border border-white/10">
-                <Label className="text-white mb-2 block">Logo Preview</Label>
-                <img src={branding.logoUrl} alt="Logo preview" className="h-16 object-contain" />
-              </div>
-            )}
           </CardContent>
         </Card>
       )}

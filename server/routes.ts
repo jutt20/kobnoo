@@ -3,9 +3,46 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { insertUserSchema, insertServerSchema, insertSessionSchema, insertSubscriptionSchema, insertAdminSettingsSchema, insertAdminUserSchema } from "@shared/schema";
 
+const uploadsDir = path.join(process.cwd(), 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const logoStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const ext = path.extname(file.originalname);
+    cb(null, 'logo-' + uniqueSuffix + ext);
+  }
+});
+
+const uploadLogo = multer({
+  storage: logoStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, GIF, WebP, and SVG are allowed.'));
+    }
+  }
+});
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=31536000');
+    next();
+  }, (await import('express')).default.static(uploadsDir));
   
   // Auth endpoints
   app.post("/api/v1/auth/register", async (req, res) => {
@@ -494,6 +531,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(400).json({ 
         status: "error", 
         error: { code: "VALIDATION_ERROR", message: "Invalid branding data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Upload logo file (admin only)
+  app.post("/api/v1/admin/upload-logo", uploadLogo.single('logo'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          status: "error",
+          error: { code: "UPLOAD_ERROR", message: "No file uploaded" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const logoUrl = `/uploads/${req.file.filename}`;
+      
+      // Update branding with new logo URL
+      await storage.upsertBranding({ logoUrl });
+
+      res.json({
+        status: "success",
+        data: { logoUrl },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "UPLOAD_ERROR", message: "Failed to upload logo" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Delete logo file (admin only)
+  app.delete("/api/v1/admin/logo", async (req, res) => {
+    try {
+      const branding = await storage.getBranding();
+      if (branding?.logoUrl && branding.logoUrl.startsWith('/uploads/')) {
+        const filePath = path.join(uploadsDir, branding.logoUrl.replace('/uploads/', ''));
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      }
+      
+      await storage.upsertBranding({ logoUrl: null });
+      
+      res.json({
+        status: "success",
+        data: { message: "Logo deleted" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "DELETE_ERROR", message: "Failed to delete logo" },
         timestamp: new Date().toISOString()
       });
     }
