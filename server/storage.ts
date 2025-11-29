@@ -15,10 +15,14 @@ export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
+  getUserByAppleId(appleId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserTier(userId: string, tier: string): Promise<void>;
   updateLastLogin(userId: string): Promise<void>;
   updateFcmToken(userId: string, fcmToken: string): Promise<void>;
+  updateUserProfile(userId: string, data: { name?: string; email?: string; avatarUrl?: string }): Promise<User | undefined>;
+  updateUserPassword(userId: string, newPasswordHash: string): Promise<void>;
   getAllUsers(): Promise<User[]>;
   getUserWithDetails(userId: string): Promise<{user: User; subscription: Subscription | null; sessions: Session[]; totalBandwidth: {received: number; sent: number}} | undefined>;
   deleteUser(userId: string): Promise<void>;
@@ -100,6 +104,16 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.googleId, googleId)).limit(1);
+    return result[0];
+  }
+
+  async getUserByAppleId(appleId: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.appleId, appleId)).limit(1);
+    return result[0];
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const result = await db.insert(users).values(insertUser).returning();
     return result[0];
@@ -115,6 +129,24 @@ export class DbStorage implements IStorage {
 
   async updateFcmToken(userId: string, fcmToken: string): Promise<void> {
     await db.update(users).set({ fcmToken }).where(eq(users.id, userId));
+  }
+
+  async updateUserProfile(userId: string, data: { name?: string; email?: string; avatarUrl?: string }): Promise<User | undefined> {
+    const updateData: any = {};
+    if (data.name !== undefined) updateData.name = data.name;
+    if (data.email !== undefined) updateData.email = data.email;
+    if (data.avatarUrl !== undefined) updateData.avatarUrl = data.avatarUrl;
+    
+    if (Object.keys(updateData).length === 0) {
+      return await this.getUser(userId);
+    }
+    
+    const result = await db.update(users).set(updateData).where(eq(users.id, userId)).returning();
+    return result[0];
+  }
+
+  async updateUserPassword(userId: string, newPasswordHash: string): Promise<void> {
+    await db.update(users).set({ passwordHash: newPasswordHash }).where(eq(users.id, userId));
   }
 
   async getAllUsers(): Promise<User[]> {

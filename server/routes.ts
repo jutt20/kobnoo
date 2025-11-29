@@ -47,7 +47,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth endpoints
   app.post("/api/v1/auth/register", async (req, res) => {
     try {
-      const { email, passwordHash } = insertUserSchema.parse(req.body);
+      const { email, passwordHash: password } = z.object({
+        email: z.string().email(),
+        passwordHash: z.string().min(6)
+      }).parse(req.body);
       
       // Check if user exists
       const existing = await storage.getUserByEmail(email);
@@ -60,9 +63,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(passwordHash, 10);
+      const hashedPassword = await bcrypt.hash(password, 10);
       
-      const user = await storage.createUser({ email, passwordHash: hashedPassword });
+      const user = await storage.createUser({ email, passwordHash: hashedPassword, authProvider: "email" });
       
       res.json({ 
         status: "success", 
@@ -80,10 +83,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/v1/auth/login", async (req, res) => {
     try {
-      const { email, passwordHash } = req.body;
+      const { email, passwordHash: password } = z.object({
+        email: z.string().email(),
+        passwordHash: z.string()
+      }).parse(req.body);
       
       const user = await storage.getUserByEmail(email);
-      if (!user) {
+      if (!user || !user.passwordHash) {
         return res.status(401).json({ 
           status: "error", 
           error: { code: "AUTH_002", message: "Invalid credentials" },
@@ -91,7 +97,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const validPassword = await bcrypt.compare(passwordHash, user.passwordHash);
+      const validPassword = await bcrypt.compare(password, user.passwordHash);
       if (!validPassword) {
         return res.status(401).json({ 
           status: "error", 
@@ -104,13 +110,307 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ 
         status: "success", 
-        data: { user: { id: user.id, email: user.email, tier: user.tier } },
+        data: { user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, tier: user.tier, authProvider: user.authProvider } },
         timestamp: new Date().toISOString()
       });
     } catch (error) {
       res.status(500).json({ 
         status: "error", 
         error: { code: "SERVER_ERROR", message: "Internal server error" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Google Social Login
+  app.post("/api/v1/auth/google", async (req, res) => {
+    try {
+      const { googleId, email, name, avatarUrl } = z.object({
+        googleId: z.string(),
+        email: z.string().email(),
+        name: z.string().optional(),
+        avatarUrl: z.string().optional()
+      }).parse(req.body);
+
+      let user = await storage.getUserByGoogleId(googleId);
+      
+      if (!user) {
+        const existingUser = await storage.getUserByEmail(email);
+        if (existingUser) {
+          return res.status(400).json({
+            status: "error",
+            error: { code: "AUTH_003", message: "Email already registered with different method" },
+            timestamp: new Date().toISOString()
+          });
+        }
+        
+        user = await storage.createUser({
+          email,
+          name: name || null,
+          avatarUrl: avatarUrl || null,
+          googleId,
+          authProvider: "google",
+          tier: "free"
+        });
+      }
+
+      await storage.updateLastLogin(user.id);
+      
+      res.json({
+        status: "success",
+        data: { user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, tier: user.tier, authProvider: user.authProvider } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Apple Social Login
+  app.post("/api/v1/auth/apple", async (req, res) => {
+    try {
+      const { appleId, email, name } = z.object({
+        appleId: z.string(),
+        email: z.string().email(),
+        name: z.string().optional()
+      }).parse(req.body);
+
+      let user = await storage.getUserByAppleId(appleId);
+      
+      if (!user) {
+        const existingUser = await storage.getUserByEmail(email);
+        if (existingUser) {
+          return res.status(400).json({
+            status: "error",
+            error: { code: "AUTH_003", message: "Email already registered with different method" },
+            timestamp: new Date().toISOString()
+          });
+        }
+        
+        user = await storage.createUser({
+          email,
+          name: name || null,
+          appleId,
+          authProvider: "apple",
+          tier: "free"
+        });
+      }
+
+      await storage.updateLastLogin(user.id);
+      
+      res.json({
+        status: "success",
+        data: { user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl, tier: user.tier, authProvider: user.authProvider } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Update User Profile
+  app.put("/api/v1/user/profile", async (req, res) => {
+    try {
+      const { userId, name, email, avatarUrl } = z.object({
+        userId: z.string(),
+        name: z.string().optional(),
+        email: z.string().email().optional(),
+        avatarUrl: z.string().optional()
+      }).parse(req.body);
+
+      const existingUser = await storage.getUser(userId);
+      if (!existingUser) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "USER_NOT_FOUND", message: "User not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (email && email !== existingUser.email) {
+        const emailExists = await storage.getUserByEmail(email);
+        if (emailExists) {
+          return res.status(400).json({
+            status: "error",
+            error: { code: "EMAIL_EXISTS", message: "Email already in use" },
+            timestamp: new Date().toISOString()
+          });
+        }
+      }
+
+      const updatedUser = await storage.updateUserProfile(userId, { name, email, avatarUrl });
+      
+      res.json({
+        status: "success",
+        data: { user: { id: updatedUser!.id, email: updatedUser!.email, name: updatedUser!.name, avatarUrl: updatedUser!.avatarUrl, tier: updatedUser!.tier } },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Update User Password
+  app.put("/api/v1/user/password", async (req, res) => {
+    try {
+      const { userId, currentPassword, newPassword } = z.object({
+        userId: z.string(),
+        currentPassword: z.string(),
+        newPassword: z.string().min(6)
+      }).parse(req.body);
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "USER_NOT_FOUND", message: "User not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (user.authProvider !== "email" || !user.passwordHash) {
+        return res.status(400).json({
+          status: "error",
+          error: { code: "INVALID_AUTH_METHOD", message: "Password change not available for social login accounts" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const validPassword = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({
+          status: "error",
+          error: { code: "INVALID_PASSWORD", message: "Current password is incorrect" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const newPasswordHash = await bcrypt.hash(newPassword, 10);
+      await storage.updateUserPassword(userId, newPasswordHash);
+      
+      res.json({
+        status: "success",
+        data: { message: "Password updated successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Cancel User Subscription
+  app.post("/api/v1/user/subscription/cancel", async (req, res) => {
+    try {
+      const { userId } = z.object({
+        userId: z.string()
+      }).parse(req.body);
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "USER_NOT_FOUND", message: "User not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const subscription = await storage.getUserSubscription(userId);
+      if (!subscription) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "NO_SUBSCRIPTION", message: "No active subscription found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (subscription.status === "cancelled") {
+        return res.status(400).json({
+          status: "error",
+          error: { code: "ALREADY_CANCELLED", message: "Subscription is already cancelled" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      await storage.cancelSubscription(userId);
+      await storage.updateUserTier(userId, "free");
+      
+      res.json({
+        status: "success",
+        data: { message: "Subscription cancelled successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Delete User Account
+  app.delete("/api/v1/user/account", async (req, res) => {
+    try {
+      const { userId, password } = z.object({
+        userId: z.string(),
+        password: z.string().optional()
+      }).parse(req.body);
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({
+          status: "error",
+          error: { code: "USER_NOT_FOUND", message: "User not found" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      if (user.authProvider === "email" && user.passwordHash) {
+        if (!password) {
+          return res.status(400).json({
+            status: "error",
+            error: { code: "PASSWORD_REQUIRED", message: "Password is required to delete account" },
+            timestamp: new Date().toISOString()
+          });
+        }
+        
+        const validPassword = await bcrypt.compare(password, user.passwordHash);
+        if (!validPassword) {
+          return res.status(401).json({
+            status: "error",
+            error: { code: "INVALID_PASSWORD", message: "Password is incorrect" },
+            timestamp: new Date().toISOString()
+          });
+        }
+      }
+
+      await storage.deleteUser(userId);
+      
+      res.json({
+        status: "success",
+        data: { message: "Account deleted successfully" },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "VALIDATION_ERROR", message: "Invalid request data" },
         timestamp: new Date().toISOString()
       });
     }

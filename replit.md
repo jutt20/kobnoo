@@ -65,22 +65,24 @@ Preferred communication style: Simple, everyday language.
 ### API Structure
 
 **Authentication Endpoints**:
-- POST `/api/v1/auth/register` - User registration
-- POST `/api/v1/auth/login` - User login
-- POST `/api/v1/auth/social` - Social authentication
+- POST `/api/v1/auth/register` - User registration with email/password
+- POST `/api/v1/auth/login` - User login with email/password
+- POST `/api/v1/auth/google` - Google social login (receives verified Google ID from mobile client)
+- POST `/api/v1/auth/apple` - Apple social login (receives verified Apple ID from mobile client)
 
 **Server Management**:
 - GET `/api/v1/servers` - List all VPN servers
 - GET `/api/v1/servers/recommended` - Get recommended server based on user tier
 
 **User Profile**:
-- GET `/api/v1/user/profile` - Retrieve user profile
-- PUT `/api/v1/user/profile` - Update user profile
+- PUT `/api/v1/user/profile` - Update user profile (name, email, avatarUrl)
+- PUT `/api/v1/user/password` - Change user password (for email auth users only)
+- DELETE `/api/v1/user/account` - Delete user account (requires password for email users)
 
 **Subscription Management**:
 - GET `/api/v1/subscription/plans` - List subscription plans
 - POST `/api/v1/subscription/validate` - Validate in-app purchases
-- DELETE `/api/v1/user/subscription` - Cancel subscription
+- POST `/api/v1/user/subscription/cancel` - Cancel active subscription
 
 **Branding & Customization**:
 - GET `/api/v1/settings/branding` - Get app branding settings (public)

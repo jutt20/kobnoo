@@ -7,9 +7,14 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
+  passwordHash: text("password_hash"),
+  name: text("name"),
+  avatarUrl: text("avatar_url"),
   tier: text("tier").notNull().default("free"), // free | premium
   fcmToken: text("fcm_token"), // Firebase Cloud Messaging token for push notifications
+  googleId: text("google_id").unique(),
+  appleId: text("apple_id").unique(),
+  authProvider: text("auth_provider").notNull().default("email"), // email | google | apple
   createdAt: timestamp("created_at").notNull().defaultNow(),
   lastLogin: timestamp("last_login"),
 });
