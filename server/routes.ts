@@ -317,6 +317,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Send push notification via Firebase FCM
+  app.post("/api/v1/admin/push-notification", async (req, res) => {
+    try {
+      const { title, body, userId, topic } = z.object({
+        title: z.string(),
+        body: z.string(),
+        userId: z.string().optional(),
+        topic: z.string().optional()
+      }).parse(req.body);
+
+      // Get Firebase settings
+      const firebaseSettings = await storage.getAdminSettings('firebase');
+      
+      if (!firebaseSettings || !(firebaseSettings.config as any).serverKey) {
+        return res.status(400).json({
+          status: "error",
+          error: { code: "CONFIG_ERROR", message: "Firebase server key not configured" },
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const serverKey = (firebaseSettings.config as any).serverKey;
+      let fcmToken = null;
+
+      // Get user's FCM token if userId provided
+      if (userId) {
+        const user = await storage.getUser(userId);
+        if (user && user.fcmToken) {
+          fcmToken = user.fcmToken;
+        }
+      }
+
+      // Build FCM payload
+      const fcmPayload: any = {
+        notification: { title, body },
+        data: { title, body, timestamp: new Date().toISOString() }
+      };
+
+      if (fcmToken) {
+        fcmPayload.to = fcmToken;
+      } else if (topic) {
+        fcmPayload.to = `/topics/${topic}`;
+      } else {
+        fcmPayload.to = '/topics/all';
+      }
+
+      // Send to FCM
+      const fcmResponse = await fetch('https://fcm.googleapis.com/fcm/send', {
+        method: 'POST',
+        headers: {
+          'Authorization': `key=${serverKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(fcmPayload)
+      });
+
+      const fcmResult = await fcmResponse.json();
+
+      res.json({
+        status: "success",
+        data: { 
+          message: "Push notification sent",
+          fcmResponse: fcmResult
+        },
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({
+        status: "error",
+        error: { code: "NOTIFICATION_ERROR", message: "Failed to send push notification" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Get all users with FCM tokens (for broadcast notifications)
+  app.get("/api/v1/admin/users-with-fcm", async (req, res) => {
+    try {
+      const users = await storage.getUsersWithFcmTokens();
+      res.json({
+        status: "success",
+        data: users,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch users" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Seed initial servers if none exist
   const existingServers = await storage.getAllServers();
   if (existingServers.length === 0) {

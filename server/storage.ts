@@ -39,6 +39,7 @@ export interface IStorage {
   getAdminSettings(category: string): Promise<AdminSettings | undefined>;
   upsertAdminSettings(settings: InsertAdminSettings): Promise<AdminSettings>;
   getAllClientSettings(): Promise<Record<string, any>>;
+  getUsersWithFcmTokens(): Promise<{ id: string; email: string; fcmToken: string }[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -218,6 +219,16 @@ export class DbStorage implements IStorage {
     }
     
     return clientSafeSettings;
+  }
+
+  async getUsersWithFcmTokens(): Promise<{ id: string; email: string; fcmToken: string }[]> {
+    const result = await db.select({
+      id: users.id,
+      email: users.email,
+      fcmToken: users.fcmToken
+    }).from(users);
+    
+    return result.filter(u => u.fcmToken !== null) as { id: string; email: string; fcmToken: string }[];
   }
 }
 

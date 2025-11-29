@@ -196,8 +196,97 @@ function DashboardView() {
 }
 
 function IntegrationsView() {
+  const [stripeConfig, setStripeConfig] = React.useState({
+    publishableKey: '',
+    secretKey: '',
+    webhookSecret: '',
+    enabled: true
+  });
+  const [admobConfig, setAdmobConfig] = React.useState({
+    appIdAndroid: '',
+    appIdIos: '',
+    bannerUnitId: '',
+    interstitialUnitId: '',
+    rewardedUnitId: '',
+    enabled: true
+  });
+  const [firebaseConfig, setFirebaseConfig] = React.useState({
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    storageBucket: '',
+    messagingSenderId: '',
+    appId: '',
+    measurementId: '',
+    serverKey: '',
+    enabled: true
+  });
+  const [revenuecatConfig, setRevenuecatConfig] = React.useState({
+    apiKeyAndroid: '',
+    apiKeyIos: '',
+    sharedSecret: '',
+    enabled: true
+  });
+  const [pushNotification, setPushNotification] = React.useState({
+    title: '',
+    body: '',
+    topic: 'all'
+  });
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [saveMessage, setSaveMessage] = React.useState('');
+
+  const saveConfig = async (category: string, config: any, enabled: boolean) => {
+    setIsSaving(true);
+    setSaveMessage('');
+    try {
+      const response = await fetch('/api/v1/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, config, enabled })
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        setSaveMessage(`${category} settings saved successfully!`);
+        setTimeout(() => setSaveMessage(''), 3000);
+      }
+    } catch (error) {
+      setSaveMessage('Failed to save settings');
+    }
+    setIsSaving(false);
+  };
+
+  const sendPushNotification = async () => {
+    try {
+      const response = await fetch('/api/v1/admin/push-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: pushNotification.title,
+          body: pushNotification.body,
+          topic: pushNotification.topic
+        })
+      });
+      const result = await response.json();
+      if (result.status === 'success') {
+        setSaveMessage('Push notification sent successfully!');
+        setPushNotification({ title: '', body: '', topic: 'all' });
+        setTimeout(() => setSaveMessage(''), 3000);
+      } else {
+        setSaveMessage(result.error?.message || 'Failed to send notification');
+      }
+    } catch (error) {
+      setSaveMessage('Failed to send push notification');
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {saveMessage && (
+        <div className={`p-4 rounded-lg ${saveMessage.includes('success') ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+          {saveMessage}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Stripe Configuration */}
         <Card className="glass-panel border-white/5 bg-card/50">
@@ -212,23 +301,46 @@ function IntegrationsView() {
                   <CardDescription>Payment gateway configuration</CardDescription>
                 </div>
               </div>
-              <Switch defaultChecked />
+              <Switch checked={stripeConfig.enabled} onCheckedChange={(v) => setStripeConfig({...stripeConfig, enabled: v})} />
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label>Publishable Key</Label>
-              <Input type="password" value="pk_live_..." className="bg-zinc-900/50 border-white/10" />
+              <Input 
+                placeholder="pk_live_..." 
+                value={stripeConfig.publishableKey}
+                onChange={(e) => setStripeConfig({...stripeConfig, publishableKey: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
             <div className="space-y-2">
               <Label>Secret Key</Label>
-              <Input type="password" value="sk_live_..." className="bg-zinc-900/50 border-white/10" />
+              <Input 
+                type="password" 
+                placeholder="sk_live_..." 
+                value={stripeConfig.secretKey}
+                onChange={(e) => setStripeConfig({...stripeConfig, secretKey: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
             <div className="space-y-2">
               <Label>Webhook Secret</Label>
-              <Input type="password" value="whsec_..." className="bg-zinc-900/50 border-white/10" />
+              <Input 
+                type="password" 
+                placeholder="whsec_..." 
+                value={stripeConfig.webhookSecret}
+                onChange={(e) => setStripeConfig({...stripeConfig, webhookSecret: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
-            <Button className="w-full bg-[#635BFF] hover:bg-[#635BFF]/90 text-white">Save Stripe Config</Button>
+            <Button 
+              className="w-full bg-[#635BFF] hover:bg-[#635BFF]/90 text-white"
+              onClick={() => saveConfig('stripe', stripeConfig, stripeConfig.enabled)}
+              disabled={isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save Stripe Config'}
+            </Button>
           </CardContent>
         </Card>
 
@@ -242,37 +354,180 @@ function IntegrationsView() {
                 </div>
                 <div>
                   <CardTitle className="text-white">Google AdMob</CardTitle>
-                  <CardDescription>Monetization settings</CardDescription>
+                  <CardDescription>Mobile ads monetization</CardDescription>
                 </div>
               </div>
-              <Switch defaultChecked />
+              <Switch checked={admobConfig.enabled} onCheckedChange={(v) => setAdmobConfig({...admobConfig, enabled: v})} />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>App ID (Android)</Label>
+                <Input 
+                  placeholder="ca-app-pub-..." 
+                  value={admobConfig.appIdAndroid}
+                  onChange={(e) => setAdmobConfig({...admobConfig, appIdAndroid: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>App ID (iOS)</Label>
+                <Input 
+                  placeholder="ca-app-pub-..." 
+                  value={admobConfig.appIdIos}
+                  onChange={(e) => setAdmobConfig({...admobConfig, appIdIos: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Banner Unit ID</Label>
+              <Input 
+                placeholder="ca-app-pub-.../banner" 
+                value={admobConfig.bannerUnitId}
+                onChange={(e) => setAdmobConfig({...admobConfig, bannerUnitId: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Interstitial Unit ID</Label>
+                <Input 
+                  placeholder="ca-app-pub-.../interstitial" 
+                  value={admobConfig.interstitialUnitId}
+                  onChange={(e) => setAdmobConfig({...admobConfig, interstitialUnitId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Rewarded Unit ID</Label>
+                <Input 
+                  placeholder="ca-app-pub-.../rewarded" 
+                  value={admobConfig.rewardedUnitId}
+                  onChange={(e) => setAdmobConfig({...admobConfig, rewardedUnitId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+            </div>
+            <Button 
+              className="w-full bg-[#EA4335] hover:bg-[#EA4335]/90 text-white"
+              onClick={() => saveConfig('admob', admobConfig, admobConfig.enabled)}
+              disabled={isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save AdMob Config'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* RevenueCat Configuration */}
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-[#FF6347]/10 rounded-lg">
+                  <Key className="w-6 h-6 text-[#FF6347]" />
+                </div>
+                <div>
+                  <CardTitle className="text-white">RevenueCat</CardTitle>
+                  <CardDescription>In-app purchases & subscriptions</CardDescription>
+                </div>
+              </div>
+              <Switch checked={revenuecatConfig.enabled} onCheckedChange={(v) => setRevenuecatConfig({...revenuecatConfig, enabled: v})} />
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>App ID (Android)</Label>
-              <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+              <Label>Public API Key (Android)</Label>
+              <Input 
+                placeholder="goog_..." 
+                value={revenuecatConfig.apiKeyAndroid}
+                onChange={(e) => setRevenuecatConfig({...revenuecatConfig, apiKeyAndroid: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
             <div className="space-y-2">
-              <Label>App ID (iOS)</Label>
-              <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
+              <Label>Public API Key (iOS)</Label>
+              <Input 
+                placeholder="appl_..." 
+                value={revenuecatConfig.apiKeyIos}
+                onChange={(e) => setRevenuecatConfig({...revenuecatConfig, apiKeyIos: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-               <div className="space-y-2">
-                 <Label>Banner Unit ID</Label>
-                 <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
-               </div>
-               <div className="space-y-2">
-                 <Label>Interstitial Unit ID</Label>
-                 <Input value="ca-app-pub-..." className="bg-zinc-900/50 border-white/10" />
-               </div>
+            <div className="space-y-2">
+              <Label>Shared Secret (App Store Connect)</Label>
+              <Input 
+                type="password"
+                placeholder="Your shared secret..." 
+                value={revenuecatConfig.sharedSecret}
+                onChange={(e) => setRevenuecatConfig({...revenuecatConfig, sharedSecret: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
             </div>
-            <Button className="w-full bg-[#EA4335] hover:bg-[#EA4335]/90 text-white">Update Ad Settings</Button>
+            <Button 
+              className="w-full bg-[#FF6347] hover:bg-[#FF6347]/90 text-white"
+              onClick={() => saveConfig('revenuecat', revenuecatConfig, revenuecatConfig.enabled)}
+              disabled={isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save RevenueCat Config'}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Push Notification Sender */}
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-[#4CAF50]/10 rounded-lg">
+                <Bell className="w-6 h-6 text-[#4CAF50]" />
+              </div>
+              <div>
+                <CardTitle className="text-white">Send Push Notification</CardTitle>
+                <CardDescription>Broadcast messages to app users</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Notification Title</Label>
+              <Input 
+                placeholder="Enter notification title..." 
+                value={pushNotification.title}
+                onChange={(e) => setPushNotification({...pushNotification, title: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Message Body</Label>
+              <Input 
+                placeholder="Enter notification message..." 
+                value={pushNotification.body}
+                onChange={(e) => setPushNotification({...pushNotification, body: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Topic / Target</Label>
+              <Input 
+                placeholder="all (or specific topic)" 
+                value={pushNotification.topic}
+                onChange={(e) => setPushNotification({...pushNotification, topic: e.target.value})}
+                className="bg-zinc-900/50 border-white/10" 
+              />
+            </div>
+            <Button 
+              className="w-full bg-[#4CAF50] hover:bg-[#4CAF50]/90 text-white"
+              onClick={sendPushNotification}
+              disabled={!pushNotification.title || !pushNotification.body}
+            >
+              Send Push Notification
+            </Button>
           </CardContent>
         </Card>
       </div>
 
-      {/* Firebase Configuration */}
+      {/* Firebase Configuration - Full Width */}
       <Card className="glass-panel border-white/5 bg-card/50">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -282,46 +537,106 @@ function IntegrationsView() {
               </div>
               <div>
                 <CardTitle className="text-white">Firebase Configuration</CardTitle>
-                <CardDescription>Authentication & Push Notifications</CardDescription>
+                <CardDescription>Authentication, Analytics & Push Notifications</CardDescription>
               </div>
             </div>
-            <Badge variant="outline" className="text-[#FFCA28] border-[#FFCA28]/20 bg-[#FFCA28]/10">Connected</Badge>
+            <Switch checked={firebaseConfig.enabled} onCheckedChange={(v) => setFirebaseConfig({...firebaseConfig, enabled: v})} />
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>API Key</Label>
-                <Input type="password" value="AIzaSy..." className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="AIzaSy..." 
+                  value={firebaseConfig.apiKey}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, apiKey: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
               <div className="space-y-2">
                 <Label>Auth Domain</Label>
-                <Input value="kobnoo-vpn.firebaseapp.com" className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="your-app.firebaseapp.com" 
+                  value={firebaseConfig.authDomain}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, authDomain: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
               <div className="space-y-2">
                 <Label>Project ID</Label>
-                <Input value="kobnoo-vpn" className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="your-project-id" 
+                  value={firebaseConfig.projectId}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, projectId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
             </div>
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Storage Bucket</Label>
-                <Input value="kobnoo-vpn.appspot.com" className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="your-app.appspot.com" 
+                  value={firebaseConfig.storageBucket}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, storageBucket: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
               <div className="space-y-2">
                 <Label>Messaging Sender ID</Label>
-                <Input value="1234567890" className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="1234567890" 
+                  value={firebaseConfig.messagingSenderId}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, messagingSenderId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
               <div className="space-y-2">
                 <Label>App ID</Label>
-                <Input value="1:1234567890:web:..." className="bg-zinc-900/50 border-white/10" />
+                <Input 
+                  placeholder="1:1234567890:web:abc123" 
+                  value={firebaseConfig.appId}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, appId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
               </div>
+            </div>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Measurement ID (Analytics)</Label>
+                <Input 
+                  placeholder="G-XXXXXXXXXX" 
+                  value={firebaseConfig.measurementId}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, measurementId: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>FCM Server Key (for Push Notifications)</Label>
+                <Input 
+                  type="password"
+                  placeholder="AAAA..." 
+                  value={firebaseConfig.serverKey}
+                  onChange={(e) => setFirebaseConfig({...firebaseConfig, serverKey: e.target.value})}
+                  className="bg-zinc-900/50 border-white/10" 
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Server key is required to send push notifications from the admin panel. Find it in Firebase Console &gt; Project Settings &gt; Cloud Messaging.
+              </p>
             </div>
           </div>
           <div className="mt-6 flex justify-end gap-4">
             <Button variant="ghost" className="hover:bg-white/5">Test Connection</Button>
-            <Button className="bg-[#FFCA28] hover:bg-[#FFCA28]/90 text-black font-medium">Save Firebase Config</Button>
+            <Button 
+              className="bg-[#FFCA28] hover:bg-[#FFCA28]/90 text-black font-medium"
+              onClick={() => saveConfig('firebase', firebaseConfig, firebaseConfig.enabled)}
+              disabled={isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save Firebase Config'}
+            </Button>
           </div>
         </CardContent>
       </Card>
