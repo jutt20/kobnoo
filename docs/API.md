@@ -26,8 +26,11 @@ All API responses follow this structure:
 
 | Code | Description |
 |------|-------------|
-| AUTH_001 | User already exists |
-| AUTH_002 | Invalid credentials |
+| AUTH_001 | User already exists / Email already in use |
+| AUTH_002 | Invalid credentials / Incorrect password |
+| AUTH_003 | Google/Apple ID already linked to another account |
+| AUTH_004 | User not found |
+| AUTH_005 | Password change not allowed for social login users |
 | VALIDATION_ERROR | Invalid request data |
 | NOT_FOUND | Resource not found |
 | SERVER_ERROR | Internal server error |
@@ -36,6 +39,7 @@ All API responses follow this structure:
 | UPLOAD_ERROR | File upload failed |
 | DELETE_ERROR | Delete operation failed |
 | NOTIFICATION_ERROR | Push notification failed |
+| SUBSCRIPTION_001 | No active subscription found |
 
 ---
 
@@ -98,12 +102,95 @@ POST /api/v1/auth/login
     "user": {
       "id": "uuid",
       "email": "user@example.com",
-      "tier": "free"
+      "name": "John Doe",
+      "avatarUrl": "https://example.com/avatar.jpg",
+      "tier": "free",
+      "authProvider": "email"
     }
   },
   "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
+
+---
+
+### Google Login
+
+Authenticate user via Google. The mobile app handles Google Sign-In and sends the verified user data.
+
+```
+POST /api/v1/auth/google
+```
+
+**Request Body:**
+```json
+{
+  "googleId": "google-user-id-from-sdk",
+  "email": "user@gmail.com",
+  "name": "John Doe",
+  "avatarUrl": "https://lh3.googleusercontent.com/..."
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "user@gmail.com",
+      "name": "John Doe",
+      "avatarUrl": "https://lh3.googleusercontent.com/...",
+      "tier": "free",
+      "authProvider": "google"
+    },
+    "isNewUser": true
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Note:** The mobile client should verify the Google ID token using Firebase Auth or Google Sign-In SDK before sending to this endpoint.
+
+---
+
+### Apple Login
+
+Authenticate user via Apple. The mobile app handles Apple Sign-In and sends the verified user data.
+
+```
+POST /api/v1/auth/apple
+```
+
+**Request Body:**
+```json
+{
+  "appleId": "apple-user-id-from-sdk",
+  "email": "user@privaterelay.appleid.com",
+  "name": "John Doe"
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "user@privaterelay.appleid.com",
+      "name": "John Doe",
+      "tier": "free",
+      "authProvider": "apple"
+    },
+    "isNewUser": true
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Note:** Apple only provides user's name on first sign-in. The mobile client should cache and send the name on subsequent logins.
 
 ---
 
@@ -328,6 +415,169 @@ GET /api/v1/connection/status?userId=user-uuid
 ---
 
 ## User Endpoints
+
+### Update User Profile
+
+Update user's profile information. All profile fields are optional - only provided fields will be updated.
+
+```
+PUT /api/v1/user/profile
+```
+
+**Request Body:**
+```json
+{
+  "userId": "user-uuid",
+  "name": "New Name",
+  "email": "newemail@example.com",
+  "avatarUrl": "https://example.com/new-avatar.jpg"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| userId | string | Yes | User ID |
+| name | string | No | Display name |
+| email | string | No | Email address (must be unique) |
+| avatarUrl | string | No | Avatar image URL |
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "user": {
+      "id": "uuid",
+      "email": "newemail@example.com",
+      "name": "New Name",
+      "avatarUrl": "https://example.com/new-avatar.jpg",
+      "tier": "free"
+    }
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Error Responses:**
+- `AUTH_004`: User not found
+- `AUTH_001`: Email already in use by another account
+
+---
+
+### Change User Password
+
+Change password for email-authenticated users only. Social login users (Google/Apple) cannot change passwords.
+
+```
+PUT /api/v1/user/password
+```
+
+**Request Body:**
+```json
+{
+  "userId": "user-uuid",
+  "currentPassword": "current_password",
+  "newPassword": "new_secure_password"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| userId | string | Yes | User ID |
+| currentPassword | string | Yes | Current password for verification |
+| newPassword | string | Yes | New password (min 6 characters) |
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "message": "Password updated successfully"
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Error Responses:**
+- `AUTH_004`: User not found
+- `AUTH_005`: Password change not allowed for social login users (Google/Apple accounts)
+- `AUTH_002`: Current password is incorrect
+- `VALIDATION_ERROR`: Missing required fields or invalid data
+
+---
+
+### Cancel Subscription
+
+Cancel user's active subscription.
+
+```
+POST /api/v1/user/subscription/cancel
+```
+
+**Request Body:**
+```json
+{
+  "userId": "user-uuid"
+}
+```
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "message": "Subscription cancelled successfully"
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Error Responses:**
+- `AUTH_004`: User not found
+- `SUBSCRIPTION_001`: No active subscription found
+- `VALIDATION_ERROR`: Missing userId
+
+---
+
+### Delete User Account
+
+Permanently delete user account and all associated data. This action cannot be undone.
+
+```
+DELETE /api/v1/user/account
+```
+
+**Request Body:**
+```json
+{
+  "userId": "user-uuid",
+  "password": "user_password"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| userId | string | Yes | User ID |
+| password | string | Conditional | Required for email-authenticated users. Social login users (Google/Apple) can omit this field. |
+
+**Success Response (200):**
+```json
+{
+  "status": "success",
+  "data": {
+    "message": "Account deleted successfully"
+  },
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+**Error Responses:**
+- `AUTH_004`: User not found
+- `AUTH_002`: Password is incorrect (for email users)
+- `DELETE_ERROR`: Failed to delete account
+- `VALIDATION_ERROR`: Missing userId
+
+---
 
 ### Get User Subscription
 
@@ -998,3 +1248,4 @@ API rate limits are not currently enforced but recommended client-side implement
 | 1.1.0 | 2024-01 | Added analytics endpoints |
 | 1.2.0 | 2024-01 | Added push notification support |
 | 1.3.0 | 2024-01 | Added logo upload and branding customization |
+| 1.4.0 | 2024-11 | Added mobile app APIs: Google/Apple login, profile management, password change, subscription cancel, account deletion |

@@ -94,6 +94,52 @@
             "description": "Authenticate an admin user. Default: admin@kobnoo.com / Admin@123"
           },
           "response": []
+        },
+        {
+          "name": "Google Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"googleId\": \"google-user-id-from-sdk\",\n  \"email\": \"user@gmail.com\",\n  \"name\": \"John Doe\",\n  \"avatarUrl\": \"https://lh3.googleusercontent.com/example\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/google",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "google"]
+            },
+            "description": "Authenticate via Google. Mobile app verifies Google ID token and sends user data."
+          },
+          "response": []
+        },
+        {
+          "name": "Apple Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appleId\": \"apple-user-id-from-sdk\",\n  \"email\": \"user@privaterelay.appleid.com\",\n  \"name\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/apple",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "apple"]
+            },
+            "description": "Authenticate via Apple Sign-In. Mobile app verifies Apple ID token and sends user data."
+          },
+          "response": []
         }
       ]
     },
@@ -225,6 +271,98 @@
     {
       "name": "User",
       "item": [
+        {
+          "name": "Update User Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"name\": \"John Doe\",\n  \"email\": \"newemail@example.com\",\n  \"avatarUrl\": \"https://example.com/avatar.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/profile",
+              "host": ["{{base_url}}"],
+              "path": ["user", "profile"]
+            },
+            "description": "Update user profile information. All fields except userId are optional - only provided fields will be updated."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"currentPassword\": \"current_password\",\n  \"newPassword\": \"new_secure_password\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/password",
+              "host": ["{{base_url}}"],
+              "path": ["user", "password"]
+            },
+            "description": "Change password for email-authenticated users only"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Subscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/subscription/cancel",
+              "host": ["{{base_url}}"],
+              "path": ["user", "subscription", "cancel"]
+            },
+            "description": "Cancel user's active subscription"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"password\": \"user_password\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/user/account",
+              "host": ["{{base_url}}"],
+              "path": ["user", "account"]
+            },
+            "description": "Permanently delete user account. Password is required for email-authenticated users. Social login users (Google/Apple) can omit the password field."
+          },
+          "response": []
+        },
         {
           "name": "Get User Subscription",
           "request": {
