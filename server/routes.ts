@@ -593,6 +593,129 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Analytics endpoints
+  app.get("/api/v1/admin/analytics/overview", async (req, res) => {
+    try {
+      const overview = await storage.getAnalyticsOverview();
+      res.json({
+        status: "success",
+        data: overview,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch analytics overview" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/user-growth", async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const data = await storage.getUserGrowth(days);
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch user growth data" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/sessions", async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const data = await storage.getSessionStats(days);
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch session stats" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/server-usage", async (req, res) => {
+    try {
+      const data = await storage.getServerUsage();
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch server usage" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/subscriptions", async (req, res) => {
+    try {
+      const data = await storage.getSubscriptionStats();
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch subscription stats" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/geographic", async (req, res) => {
+    try {
+      const data = await storage.getGeographicDistribution();
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch geographic distribution" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  app.get("/api/v1/admin/analytics/activity", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const data = await storage.getRecentActivity(limit);
+      res.json({
+        status: "success",
+        data,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: "error",
+        error: { code: "SERVER_ERROR", message: "Failed to fetch recent activity" },
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
   // Send push notification via Firebase FCM
   app.post("/api/v1/admin/push-notification", async (req, res) => {
     try {

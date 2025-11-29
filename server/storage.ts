@@ -9,7 +9,7 @@ import {
   adminUsers, type AdminUser, type InsertAdminUser,
   appBranding, type AppBranding, type InsertAppBranding
 } from "@shared/schema";
-import { eq, desc, or, isNull } from "drizzle-orm";
+import { eq, desc, or, isNull, count, sql, gte, lte, and, sum } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -58,6 +58,24 @@ export interface IStorage {
   // App Branding
   getBranding(): Promise<AppBranding | undefined>;
   upsertBranding(branding: Partial<InsertAppBranding>): Promise<AppBranding>;
+
+  // Analytics
+  getAnalyticsOverview(): Promise<{
+    totalUsers: number;
+    premiumUsers: number;
+    freeUsers: number;
+    totalServers: number;
+    activeServers: number;
+    totalSessions: number;
+    activeSessions: number;
+    totalBandwidth: { received: number; sent: number };
+  }>;
+  getUserGrowth(days: number): Promise<{ date: string; users: number; premium: number }[]>;
+  getSessionStats(days: number): Promise<{ date: string; sessions: number; bandwidth: number }[]>;
+  getServerUsage(): Promise<{ serverId: string; country: string; city: string; load: number; sessions: number }[]>;
+  getSubscriptionStats(): Promise<{ plan: string; count: number; revenue: number }[]>;
+  getGeographicDistribution(): Promise<{ country: string; users: number; percentage: number }[]>;
+  getRecentActivity(limit: number): Promise<{ type: string; description: string; timestamp: Date }[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -340,6 +358,209 @@ export class DbStorage implements IStorage {
         testimonials: result[0].testimonials || []
       };
     }
+  }
+
+  // Analytics
+  async getAnalyticsOverview() {
+    const [userStats] = await db.select({
+      total: count(),
+      premium: sql<number>`count(*) filter (where ${users.tier} = 'premium')`,
+      free: sql<number>`count(*) filter (where ${users.tier} = 'free')`
+    }).from(users);
+
+    const [serverStats] = await db.select({
+      total: count(),
+      active: sql<number>`count(*) filter (where ${servers.status} = 'active')`
+    }).from(servers);
+
+    const [sessionStats] = await db.select({
+      total: count(),
+      active: sql<number>`count(*) filter (where ${sessions.endTime} is null)`,
+      bytesReceived: sql<number>`coalesce(sum(${sessions.bytesReceived}), 0)`,
+      bytesSent: sql<number>`coalesce(sum(${sessions.bytesSent}), 0)`
+    }).from(sessions);
+
+    return {
+      totalUsers: Number(userStats.total) || 0,
+      premiumUsers: Number(userStats.premium) || 0,
+      freeUsers: Number(userStats.free) || 0,
+      totalServers: Number(serverStats.total) || 0,
+      activeServers: Number(serverStats.active) || 0,
+      totalSessions: Number(sessionStats.total) || 0,
+      activeSessions: Number(sessionStats.active) || 0,
+      totalBandwidth: {
+        received: Number(sessionStats.bytesReceived) || 0,
+        sent: Number(sessionStats.bytesSent) || 0
+      }
+    };
+  }
+
+  async getUserGrowth(days: number) {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    const result = await db.select({
+      date: sql<string>`date(${users.createdAt})`,
+      users: count(),
+      premium: sql<number>`count(*) filter (where ${users.tier} = 'premium')`
+    })
+    .from(users)
+    .where(gte(users.createdAt, startDate))
+    .groupBy(sql`date(${users.createdAt})`)
+    .orderBy(sql`date(${users.createdAt})`);
+
+    const dateMap = new Map<string, { users: number; premium: number }>();
+    for (let i = 0; i < days; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - (days - 1 - i));
+      const dateStr = d.toISOString().split('T')[0];
+      dateMap.set(dateStr, { users: 0, premium: 0 });
+    }
+
+    result.forEach(r => {
+      dateMap.set(r.date, { users: Number(r.users), premium: Number(r.premium) });
+    });
+
+    return Array.from(dateMap.entries()).map(([date, data]) => ({
+      date,
+      users: data.users,
+      premium: data.premium
+    }));
+  }
+
+  async getSessionStats(days: number) {
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    const result = await db.select({
+      date: sql<string>`date(${sessions.startTime})`,
+      sessions: count(),
+      bandwidth: sql<number>`coalesce(sum(${sessions.bytesReceived}) + sum(${sessions.bytesSent}), 0)`
+    })
+    .from(sessions)
+    .where(gte(sessions.startTime, startDate))
+    .groupBy(sql`date(${sessions.startTime})`)
+    .orderBy(sql`date(${sessions.startTime})`);
+
+    const dateMap = new Map<string, { sessions: number; bandwidth: number }>();
+    for (let i = 0; i < days; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() - (days - 1 - i));
+      const dateStr = d.toISOString().split('T')[0];
+      dateMap.set(dateStr, { sessions: 0, bandwidth: 0 });
+    }
+
+    result.forEach(r => {
+      dateMap.set(r.date, { sessions: Number(r.sessions), bandwidth: Number(r.bandwidth) });
+    });
+
+    return Array.from(dateMap.entries()).map(([date, data]) => ({
+      date,
+      sessions: data.sessions,
+      bandwidth: data.bandwidth
+    }));
+  }
+
+  async getServerUsage() {
+    const allServers = await db.select().from(servers);
+    
+    const sessionCounts = await db.select({
+      serverId: sessions.serverId,
+      count: count()
+    })
+    .from(sessions)
+    .groupBy(sessions.serverId);
+
+    const sessionMap = new Map(sessionCounts.map(s => [s.serverId, Number(s.count)]));
+
+    return allServers.map(server => ({
+      serverId: server.id,
+      country: server.country,
+      city: server.city,
+      load: server.currentLoad,
+      sessions: sessionMap.get(server.id) || 0
+    }));
+  }
+
+  async getSubscriptionStats() {
+    const result = await db.select({
+      plan: subscriptions.plan,
+      count: count()
+    })
+    .from(subscriptions)
+    .where(eq(subscriptions.status, 'active'))
+    .groupBy(subscriptions.plan);
+
+    const planPrices: Record<string, number> = {
+      'free': 0,
+      'premium_monthly': 9.99,
+      'premium_yearly': 89.99
+    };
+
+    return result.map(r => ({
+      plan: r.plan,
+      count: Number(r.count),
+      revenue: Number(r.count) * (planPrices[r.plan] || 0)
+    }));
+  }
+
+  async getGeographicDistribution() {
+    const allServers = await db.select().from(servers);
+    
+    const sessionsByServer = await db.select({
+      serverId: sessions.serverId,
+      count: count()
+    })
+    .from(sessions)
+    .groupBy(sessions.serverId);
+
+    const serverMap = new Map(allServers.map(s => [s.id, s.country]));
+    const countryMap = new Map<string, number>();
+
+    sessionsByServer.forEach(s => {
+      const country = serverMap.get(s.serverId) || 'Unknown';
+      countryMap.set(country, (countryMap.get(country) || 0) + Number(s.count));
+    });
+
+    const total = Array.from(countryMap.values()).reduce((a, b) => a + b, 0) || 1;
+
+    return Array.from(countryMap.entries())
+      .map(([country, users]) => ({
+        country,
+        users,
+        percentage: Math.round((users / total) * 100)
+      }))
+      .sort((a, b) => b.users - a.users);
+  }
+
+  async getRecentActivity(limit: number) {
+    const recentUsers = await db.select({
+      type: sql<string>`'user_registered'`,
+      description: sql<string>`'New user: ' || ${users.email}`,
+      timestamp: users.createdAt
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt))
+    .limit(limit);
+
+    const recentSessions = await db.select({
+      type: sql<string>`'session_started'`,
+      description: sql<string>`'VPN session on server ' || ${sessions.serverId}`,
+      timestamp: sessions.startTime
+    })
+    .from(sessions)
+    .orderBy(desc(sessions.startTime))
+    .limit(limit);
+
+    const combined = [...recentUsers, ...recentSessions]
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit);
+
+    return combined.map(item => ({
+      type: item.type,
+      description: item.description,
+      timestamp: new Date(item.timestamp)
+    }));
   }
 }
 

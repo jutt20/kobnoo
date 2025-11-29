@@ -115,11 +115,7 @@ export function Admin() {
           {activeTab === 'api' && <ApiView />}
           {activeTab === 'subscriptions' && <SubscriptionsView />}
           {activeTab === 'settings' && <SettingsView />}
-          {activeTab === 'analytics' && (
-             <div className="flex items-center justify-center h-96 text-muted-foreground">
-                Analytics module under development
-             </div>
-          )}
+          {activeTab === 'analytics' && <AnalyticsView />}
         </div>
       </main>
     </div>
@@ -986,6 +982,445 @@ function SubscriptionsView() {
          ))}
       </div>
    )
+}
+
+function AnalyticsView() {
+  const [overview, setOverview] = React.useState<any>(null);
+  const [userGrowth, setUserGrowth] = React.useState<any[]>([]);
+  const [sessionStats, setSessionStats] = React.useState<any[]>([]);
+  const [serverUsage, setServerUsage] = React.useState<any[]>([]);
+  const [subscriptionStats, setSubscriptionStats] = React.useState<any[]>([]);
+  const [geoData, setGeoData] = React.useState<any[]>([]);
+  const [recentActivity, setRecentActivity] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [timeRange, setTimeRange] = React.useState(30);
+
+  React.useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const [overviewRes, userGrowthRes, sessionsRes, serverRes, subRes, geoRes, activityRes] = await Promise.all([
+          fetch('/api/v1/admin/analytics/overview'),
+          fetch(`/api/v1/admin/analytics/user-growth?days=${timeRange}`),
+          fetch(`/api/v1/admin/analytics/sessions?days=${timeRange}`),
+          fetch('/api/v1/admin/analytics/server-usage'),
+          fetch('/api/v1/admin/analytics/subscriptions'),
+          fetch('/api/v1/admin/analytics/geographic'),
+          fetch('/api/v1/admin/analytics/activity?limit=10')
+        ]);
+
+        const [overviewData, userGrowthData, sessionsData, serverData, subData, geoDataResult, activityData] = await Promise.all([
+          overviewRes.json(),
+          userGrowthRes.json(),
+          sessionsRes.json(),
+          serverRes.json(),
+          subRes.json(),
+          geoRes.json(),
+          activityRes.json()
+        ]);
+
+        if (overviewData.status === 'success') setOverview(overviewData.data);
+        if (userGrowthData.status === 'success') setUserGrowth(userGrowthData.data);
+        if (sessionsData.status === 'success') setSessionStats(sessionsData.data);
+        if (serverData.status === 'success') setServerUsage(serverData.data);
+        if (subData.status === 'success') setSubscriptionStats(subData.data);
+        if (geoDataResult.status === 'success') setGeoData(geoDataResult.data);
+        if (activityData.status === 'success') setRecentActivity(activityData.data);
+      } catch (error) {
+        console.error('Failed to fetch analytics:', error);
+      }
+      setLoading(false);
+    };
+
+    fetchData();
+  }, [timeRange]);
+
+  const formatBytes = (bytes: number) => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  const formatTimestamp = (timestamp: string) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    return `${days}d ago`;
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-display font-bold text-white">Analytics Dashboard</h2>
+          <p className="text-muted-foreground">Comprehensive insights into your VPN service</p>
+        </div>
+        <div className="flex gap-2">
+          {[7, 14, 30, 90].map(days => (
+            <Button
+              key={days}
+              variant={timeRange === days ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setTimeRange(days)}
+              data-testid={`btn-range-${days}`}
+            >
+              {days}D
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Total Users</p>
+                <p className="text-3xl font-bold text-white" data-testid="stat-total-users">{overview?.totalUsers || 0}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+                <Users className="w-6 h-6 text-primary" />
+              </div>
+            </div>
+            <div className="mt-2 flex gap-4 text-xs">
+              <span className="text-green-400">Premium: {overview?.premiumUsers || 0}</span>
+              <span className="text-muted-foreground">Free: {overview?.freeUsers || 0}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Active Sessions</p>
+                <p className="text-3xl font-bold text-white" data-testid="stat-active-sessions">{overview?.activeSessions || 0}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center">
+                <Shield className="w-6 h-6 text-green-500" />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Total: {overview?.totalSessions || 0} sessions</p>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Active Servers</p>
+                <p className="text-3xl font-bold text-white" data-testid="stat-active-servers">{overview?.activeServers || 0}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-blue-500/10 flex items-center justify-center">
+                <Server className="w-6 h-6 text-blue-500" />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">of {overview?.totalServers || 0} total servers</p>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Total Bandwidth</p>
+                <p className="text-3xl font-bold text-white" data-testid="stat-bandwidth">
+                  {formatBytes((overview?.totalBandwidth?.received || 0) + (overview?.totalBandwidth?.sent || 0))}
+                </p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-purple-500/10 flex items-center justify-center">
+                <BarChart3 className="w-6 h-6 text-purple-500" />
+              </div>
+            </div>
+            <div className="mt-2 flex gap-4 text-xs">
+              <span className="text-green-400">↓ {formatBytes(overview?.totalBandwidth?.received || 0)}</span>
+              <span className="text-blue-400">↑ {formatBytes(overview?.totalBandwidth?.sent || 0)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">User Growth</CardTitle>
+            <CardDescription>New user registrations over time</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={userGrowth}>
+                  <defs>
+                    <linearGradient id="userGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#00D9FF" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#00D9FF" stopOpacity={0}/>
+                    </linearGradient>
+                    <linearGradient id="premiumGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#A855F7" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#A855F7" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                  <XAxis dataKey="date" tickFormatter={formatDate} stroke="#666" fontSize={12} />
+                  <YAxis stroke="#666" fontSize={12} />
+                  <Tooltip 
+                    contentStyle={{ background: '#1a1a2e', border: '1px solid #333', borderRadius: '8px' }}
+                    labelStyle={{ color: '#fff' }}
+                  />
+                  <Area type="monotone" dataKey="users" stroke="#00D9FF" fillOpacity={1} fill="url(#userGradient)" name="Total Users" />
+                  <Area type="monotone" dataKey="premium" stroke="#A855F7" fillOpacity={1} fill="url(#premiumGradient)" name="Premium" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">VPN Sessions</CardTitle>
+            <CardDescription>Daily connection activity</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={sessionStats}>
+                  <defs>
+                    <linearGradient id="sessionGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                  <XAxis dataKey="date" tickFormatter={formatDate} stroke="#666" fontSize={12} />
+                  <YAxis stroke="#666" fontSize={12} />
+                  <Tooltip 
+                    contentStyle={{ background: '#1a1a2e', border: '1px solid #333', borderRadius: '8px' }}
+                    labelStyle={{ color: '#fff' }}
+                  />
+                  <Area type="monotone" dataKey="sessions" stroke="#10B981" fillOpacity={1} fill="url(#sessionGradient)" name="Sessions" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Server Usage</CardTitle>
+            <CardDescription>Current load by server</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-64 overflow-y-auto">
+              {serverUsage.map((server, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-white">{server.city}, {server.country}</span>
+                      <span className="text-muted-foreground">{server.load}%</span>
+                    </div>
+                    <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full rounded-full transition-all ${
+                          server.load > 80 ? 'bg-red-500' : server.load > 50 ? 'bg-yellow-500' : 'bg-green-500'
+                        }`}
+                        style={{ width: `${server.load}%` }}
+                      />
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="text-xs">{server.sessions} sessions</Badge>
+                </div>
+              ))}
+              {serverUsage.length === 0 && (
+                <p className="text-muted-foreground text-center py-4">No server data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Geographic Distribution</CardTitle>
+            <CardDescription>Usage by country</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-64 overflow-y-auto">
+              {geoData.slice(0, 8).map((geo, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary/20 to-secondary/20 flex items-center justify-center text-lg">
+                      {geo.country === 'United States' ? '🇺🇸' : 
+                       geo.country === 'United Kingdom' ? '🇬🇧' :
+                       geo.country === 'Germany' ? '🇩🇪' :
+                       geo.country === 'Japan' ? '🇯🇵' :
+                       geo.country === 'Singapore' ? '🇸🇬' :
+                       geo.country === 'Netherlands' ? '🇳🇱' :
+                       geo.country === 'Australia' ? '🇦🇺' : '🌍'}
+                    </div>
+                    <span className="text-white">{geo.country}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">{geo.users} users</span>
+                    <Badge variant="secondary">{geo.percentage}%</Badge>
+                  </div>
+                </div>
+              ))}
+              {geoData.length === 0 && (
+                <p className="text-muted-foreground text-center py-4">No geographic data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Recent Activity</CardTitle>
+            <CardDescription>Latest system events</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-64 overflow-y-auto">
+              {recentActivity.map((activity, i) => (
+                <div key={i} className="flex items-start gap-3 pb-3 border-b border-white/5 last:border-0">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                    activity.type === 'user_registered' ? 'bg-green-500/10' : 'bg-blue-500/10'
+                  }`}>
+                    {activity.type === 'user_registered' ? (
+                      <Users className={`w-4 h-4 text-green-500`} />
+                    ) : (
+                      <Shield className={`w-4 h-4 text-blue-500`} />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white truncate">{activity.description}</p>
+                    <p className="text-xs text-muted-foreground">{formatTimestamp(activity.timestamp)}</p>
+                  </div>
+                </div>
+              ))}
+              {recentActivity.length === 0 && (
+                <p className="text-muted-foreground text-center py-4">No recent activity</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Subscription Breakdown</CardTitle>
+            <CardDescription>Active subscriptions by plan</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {subscriptionStats.length > 0 ? subscriptionStats.map((stat, i) => (
+                <div key={i} className="flex items-center justify-between p-4 bg-zinc-900/50 rounded-lg border border-white/5">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-3 h-3 rounded-full ${
+                      stat.plan === 'premium_yearly' ? 'bg-purple-500' :
+                      stat.plan === 'premium_monthly' ? 'bg-primary' : 'bg-zinc-500'
+                    }`} />
+                    <div>
+                      <p className="text-white font-medium capitalize">{stat.plan.replace('_', ' ')}</p>
+                      <p className="text-xs text-muted-foreground">{stat.count} subscribers</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-white font-bold">${stat.revenue.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Monthly Revenue</p>
+                  </div>
+                </div>
+              )) : (
+                <div className="text-center py-8">
+                  <DollarSign className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-muted-foreground">No subscription data yet</p>
+                </div>
+              )}
+              {subscriptionStats.length > 0 && (
+                <div className="pt-4 border-t border-white/10">
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Total MRR</span>
+                    <span className="text-2xl font-bold text-white">
+                      ${subscriptionStats.reduce((acc, s) => acc + s.revenue, 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-panel border-white/5 bg-card/50">
+          <CardHeader>
+            <CardTitle className="text-white">Key Metrics</CardTitle>
+            <CardDescription>Performance indicators</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 bg-zinc-900/50 rounded-lg border border-white/5">
+                <p className="text-sm text-muted-foreground">Conversion Rate</p>
+                <p className="text-2xl font-bold text-white">
+                  {overview?.totalUsers > 0 
+                    ? ((overview?.premiumUsers / overview?.totalUsers) * 100).toFixed(1) 
+                    : 0}%
+                </p>
+                <p className="text-xs text-green-400 mt-1">Free to Premium</p>
+              </div>
+              <div className="p-4 bg-zinc-900/50 rounded-lg border border-white/5">
+                <p className="text-sm text-muted-foreground">Avg Server Load</p>
+                <p className="text-2xl font-bold text-white">
+                  {serverUsage.length > 0 
+                    ? Math.round(serverUsage.reduce((acc, s) => acc + s.load, 0) / serverUsage.length)
+                    : 0}%
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">Across all servers</p>
+              </div>
+              <div className="p-4 bg-zinc-900/50 rounded-lg border border-white/5">
+                <p className="text-sm text-muted-foreground">Sessions/User</p>
+                <p className="text-2xl font-bold text-white">
+                  {overview?.totalUsers > 0 
+                    ? (overview?.totalSessions / overview?.totalUsers).toFixed(1) 
+                    : 0}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">Average connections</p>
+              </div>
+              <div className="p-4 bg-zinc-900/50 rounded-lg border border-white/5">
+                <p className="text-sm text-muted-foreground">Server Uptime</p>
+                <p className="text-2xl font-bold text-white">
+                  {overview?.totalServers > 0 
+                    ? ((overview?.activeServers / overview?.totalServers) * 100).toFixed(1) 
+                    : 0}%
+                </p>
+                <p className="text-xs text-green-400 mt-1">Currently active</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
 }
 
 function LogoUploader({ currentLogo, onUploadSuccess, onDelete }: { 
