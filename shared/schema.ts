@@ -114,6 +114,32 @@ export const insertAdminUserSchema = createInsertSchema(adminUsers).omit({
 export type InsertAdminUser = z.infer<typeof insertAdminUserSchema>;
 export type AdminUser = typeof adminUsers.$inferSelect;
 
+// App Branding table for storing app name, logo, and landing page content
+export const appBranding = pgTable("app_branding", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  appName: text("app_name").notNull().default("Kòbnoo"),
+  logoUrl: text("logo_url"),
+  tagline: text("tagline").default("Secure Your Digital Life"),
+  heroTitle: text("hero_title").default("Ultimate Privacy Protection"),
+  heroSubtitle: text("hero_subtitle").default("Experience lightning-fast, military-grade encryption that keeps your data safe from prying eyes."),
+  heroBadge: text("hero_badge").default("Trusted by 2M+ Users"),
+  heroCtaPrimary: text("hero_cta_primary").default("Get Protected Now"),
+  heroCtaSecondary: text("hero_cta_secondary").default("View Plans"),
+  features: jsonb("features").$type<{title: string; description: string; icon: string}[]>(),
+  stats: jsonb("stats").$type<{value: string; label: string}[]>(),
+  pricingPlans: jsonb("pricing_plans").$type<{name: string; price: string; period: string; features: string[]; popular: boolean}[]>(),
+  testimonials: jsonb("testimonials").$type<{name: string; role: string; content: string; rating: number}[]>(),
+  footerText: text("footer_text").default("Secure browsing for everyone."),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertAppBrandingSchema = createInsertSchema(appBranding).omit({
+  id: true,
+  updatedAt: true,
+});
+export type InsertAppBranding = z.infer<typeof insertAppBrandingSchema>;
+export type AppBranding = typeof appBranding.$inferSelect;
+
 // Notifications table for storing push notifications
 export const notifications = pgTable("notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

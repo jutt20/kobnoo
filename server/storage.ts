@@ -6,7 +6,8 @@ import {
   subscriptions, type Subscription, type InsertSubscription,
   adminSettings, type AdminSettings, type InsertAdminSettings,
   notifications, type Notification, type InsertNotification,
-  adminUsers, type AdminUser, type InsertAdminUser
+  adminUsers, type AdminUser, type InsertAdminUser,
+  appBranding, type AppBranding, type InsertAppBranding
 } from "@shared/schema";
 import { eq, desc, or, isNull } from "drizzle-orm";
 
@@ -53,6 +54,10 @@ export interface IStorage {
   getAdminUserByEmail(email: string): Promise<AdminUser | undefined>;
   createAdminUser(admin: InsertAdminUser): Promise<AdminUser>;
   updateAdminLastLogin(adminId: string): Promise<void>;
+
+  // App Branding
+  getBranding(): Promise<AppBranding | undefined>;
+  upsertBranding(branding: Partial<InsertAppBranding>): Promise<AppBranding>;
 }
 
 export class DbStorage implements IStorage {
@@ -284,6 +289,27 @@ export class DbStorage implements IStorage {
 
   async updateAdminLastLogin(adminId: string): Promise<void> {
     await db.update(adminUsers).set({ lastLogin: new Date() }).where(eq(adminUsers.id, adminId));
+  }
+
+  // App Branding
+  async getBranding(): Promise<AppBranding | undefined> {
+    const result = await db.select().from(appBranding).limit(1);
+    return result[0];
+  }
+
+  async upsertBranding(branding: Partial<InsertAppBranding>): Promise<AppBranding> {
+    const existing = await this.getBranding();
+    
+    if (existing) {
+      const result = await db.update(appBranding)
+        .set({ ...branding, updatedAt: new Date() })
+        .where(eq(appBranding.id, existing.id))
+        .returning();
+      return result[0];
+    } else {
+      const result = await db.insert(appBranding).values(branding as InsertAppBranding).returning();
+      return result[0];
+    }
   }
 }
 
